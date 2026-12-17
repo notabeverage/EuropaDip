@@ -16,6 +16,7 @@ import {
   getSessionByToken,
   gmDemoRandomizeAndLockForSession,
   gmTakeoverPowerForSession,
+  initRoomStore,
   invokeAdjudicatorHook,
   resolveBuildsForSession,
   setRoomPhaseForSession,
@@ -507,6 +508,8 @@ async function startServer() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  await initRoomStore();
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Europa Sub-Crustal Command server listening on http://0.0.0.0:${PORT}`);
