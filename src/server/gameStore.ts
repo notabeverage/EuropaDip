@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { Redis } from '@upstash/redis';
 import {
   adjudicateBuildPhase,
   adjudicateOrdersPhase,
@@ -169,30 +170,84 @@ function ensureDataDir(): void {
   }
 }
 
+const REDIS_KEY = 'europadip:rooms';
+
+const redis =
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      })
+    : null;
+
+function hydrateRooms(parsed: unknown): void {
+  if (!Array.isArray(parsed)) return;
+  for (const room of parsed) {
+    if (room && typeof room.roomCode === 'string') {
+      rooms.set(room.roomCode, normalizeRoom(room));
+    }
+  }
+}
+
+export async function initRoomStore(): Promise<void> {
+  if (redis) {
+    try {
+      const stored = await redis.get<Array<Partial<StoredRoom> & { roomCode: string }>>(REDIS_KEY);
+      if (Array.isArray(stored) && stored.length > 0) {
+        hydrateRooms(stored);
+        console.log(`Loaded ${rooms.size} room(s) from Upstash Redis.`);
+        return;
+      }
+      // First-time boot: seed Redis with existing disk file if present
+      loadRoomsFromDisk();
+      if (rooms.size > 0) {
+        await redis.set(REDIS_KEY, Array.from(rooms.values()));
+        console.log(`Seeded Upstash Redis with ${rooms.size} room(s) from disk.`);
+      }
+      return;
+    } catch (err) {
+      console.error('Failed to load rooms from Upstash Redis, falling back to disk:', err);
+    }
+  }
+  loadRoomsFromDisk();
+}
+
 function loadRoomsFromDisk(): void {
   try {
     ensureDataDir();
     if (!fs.existsSync(ROOMS_FILE)) return;
     const raw = fs.readFileSync(ROOMS_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Array<Partial<StoredRoom> & { roomCode: string }>;
-    if (Array.isArray(parsed)) {
-      for (const room of parsed) {
-        if (room && typeof room.roomCode === 'string') {
-          rooms.set(room.roomCode, normalizeRoom(room));
-        }
-      }
-    }
+    hydrateRooms(JSON.parse(raw));
   } catch (err) {
     console.error('Failed to load rooms from disk:', err);
   }
 }
 
+let persistTimer: NodeJS.Timeout | null = null;
+
 function persistRoomsToDisk(): void {
-  ensureDataDir();
-  const payload = JSON.stringify(Array.from(rooms.values()), null, 2);
-  const tmpFile = `${ROOMS_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, payload, 'utf8');
-  fs.renameSync(tmpFile, ROOMS_FILE);
+  // Always keep local disk copy updated as a fallback
+  try {
+    ensureDataDir();
+    const payload = JSON.stringify(Array.from(rooms.values()), null, 2);
+    const tmpFile = `${ROOMS_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, payload, 'utf8');
+    fs.renameSync(tmpFile, ROOMS_FILE);
+  } catch (err) {
+    console.error('Failed to persist rooms to disk:', err);
+  }
+
+  // Debounced sync to Upstash Redis (batches rapid clicks into 1 write every 500ms)
+  if (redis) {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(async () => {
+      try {
+        await redis.set(REDIS_KEY, Array.from(rooms.values()));
+      } catch (err) {
+        console.error('Failed to persist rooms to Upstash Redis:', err);
+      }
+    }, 500);
+  }
 }
 
 loadRoomsFromDisk();
