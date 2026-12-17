@@ -58,6 +58,9 @@ interface LeftTacticalSidebarProps {
   highlightedTargetIds: Set<string>;
   previewOrder: Order | null;
   hideLiveOrders?: boolean;
+  showPingAlerts?: boolean;
+  pingRevealedProvinceIds?: string[];
+  hoveredOrderLines?: string[];
   historicalOrders?: ResolvedOrderRecord[];
   historicalRetreats?: ResolvedRetreatRecord[];
   hasTimelineBar: boolean;
@@ -109,6 +112,9 @@ export function LeftTacticalSidebar({
   highlightedTargetIds,
   previewOrder,
   hideLiveOrders = false,
+  showPingAlerts = true,
+  pingRevealedProvinceIds,
+  hoveredOrderLines = [],
   historicalOrders,
   historicalRetreats,
   hasTimelineBar,
@@ -303,6 +309,8 @@ export function LeftTacticalSidebar({
             highlightedTargetIds={highlightedTargetIds}
             previewOrder={previewOrder}
             hideLiveOrders={hideLiveOrders}
+            showPingAlerts={showPingAlerts}
+            pingRevealedProvinceIds={pingRevealedProvinceIds}
             historicalOrders={historicalOrders}
             historicalRetreats={historicalRetreats}
             onDragBasis={onDragBasis}
@@ -360,6 +368,16 @@ export function LeftTacticalSidebar({
                 </span>
               )}
             </div>
+
+            {hoveredOrderLines.length > 0 && (
+              <div className="pt-1 border-t border-slate-800/70 space-y-0.5 font-mono text-[11px] text-amber-300">
+                {hoveredOrderLines.map((line, i) => (
+                  <div key={i} className="truncate" title={line}>
+                    Order: {line}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Reserved constant-height preview row to eliminate hover layout jitter */}
             <div className="h-4 flex items-center font-mono truncate">

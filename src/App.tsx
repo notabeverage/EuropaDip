@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Award,
   BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   GitBranch,
+  Handshake,
   HelpCircle,
   Layers,
   LogOut,
   Minus,
+  Pause,
   Plus,
   RotateCcw,
   Shield,
@@ -29,6 +34,7 @@ import { LobbyScreen } from './components/LobbyScreen.tsx';
 import { MapAuthoringModal } from './components/MapAuthoringModal.tsx';
 import { OrderDrawer, type DrawerMode } from './components/OrderDrawer.tsx';
 import { TimelineBar, type TimelineDisplayMode } from './components/TimelineBar.tsx';
+import { buildRoomMap } from './shared/europaMap.ts';
 import {
   buildConsistentCameraBasis,
   clamp,
@@ -65,6 +71,30 @@ const DEPTH_LABELS: Record<LayerId, string> = {
 const DEFAULT_CAMERA_BASIS = buildConsistentCameraBasis(DEFAULT_CAMERA_DIR);
 const EMPTY_HIDDEN_PROVINCES = new Set<string>();
 
+function formatDeadlineCountdown(
+  deadlineIso: string | null,
+  inGrace: boolean,
+  paused: boolean,
+  winnerPowerId: string | null,
+  drawConcluded: boolean,
+  nowMs: number
+): string | null {
+  if (winnerPowerId) return 'Victory';
+  if (drawConcluded) return 'Draw';
+  if (paused) return 'Paused';
+  if (!deadlineIso) return null;
+  const remainingMs = Math.max(0, new Date(deadlineIso).getTime() - nowMs);
+  const totalSec = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const prefix = inGrace ? 'Grace ' : '';
+  if (days > 0) return `${prefix}${days}d ${hours}h`;
+  if (hours > 0) return `${prefix}${hours}h ${mins}m`;
+  return `${prefix}${mins}m ${secs}s`;
+}
+
 export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [viewState, setViewState] = useState<TheatreViewState | null>(null);
@@ -75,6 +105,7 @@ export default function App() {
   const [layerMode, setLayerMode] = useState<LayerViewMode>('all');
   const [hoverDepthLayer, setHoverDepthLayer] = useState<LayerId>('surface');
   const [showTunnels, setShowTunnels] = useState(true);
+  const [showPingAlerts, setShowPingAlerts] = useState(true);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [leftSidebarMode, setLeftSidebarMode] = useState<LeftSidebarMode>('compact');
   const [orderDrawerMode, setOrderDrawerMode] = useState<DrawerMode>('docked');
@@ -95,10 +126,12 @@ export default function App() {
   const [convoyArmyProvinceId, setConvoyArmyProvinceId] = useState<string | null>(null);
   const [convoyPickArmyActive, setConvoyPickArmyActive] = useState(false);
   const [forceConvoyMove, setForceConvoyMove] = useState(false);
+  const [borePickTargetActive, setBorePickTargetActive] = useState(false);
   const [hoveredProvince, setHoveredProvince] = useState<TheatreProvinceView | null>(null);
   const [minimapHoveredProvinceId, setMinimapHoveredProvinceId] = useState<string | null>(null);
   const [shiftHeld, setShiftHeld] = useState(false);
   const [ambiguousOptions, setAmbiguousOptions] = useState<ValidOrderOption[] | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showMapGuide, setShowMapGuide] = useState(false);
@@ -223,6 +256,12 @@ export default function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!token || !viewState) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [token, viewState]);
 
   const panCameraToDirection = useCallback(
     (rawTarget: Vec3Tuple, syncEqualEarth = true) => {
@@ -507,6 +546,7 @@ export default function App() {
     setConvoyArmyProvinceId(null);
     setConvoyPickArmyActive(false);
     setForceConvoyMove(false);
+    setBorePickTargetActive(false);
     setAmbiguousOptions(null);
     handleFocusProvince(nextUnit.provinceId);
 
@@ -627,9 +667,63 @@ export default function App() {
             showToast('Convoy Mode — left-click army to convoy, then left-click destination');
           }
         }
+      } else if (e.key === 'p' || e.key === 'P') {
+        if (
+          viewState.role !== 'power' ||
+          viewState.phase !== 'Orders' ||
+          !selectedUnitId ||
+          viewState.paused ||
+          viewState.winnerPowerId ||
+          viewState.drawConcluded
+        ) {
+          return;
+        }
+        const opts = viewState.validOrdersByUnit[selectedUnitId] ?? [];
+        const pingOpt = opts.find((o) => o.category === 'ping');
+        e.preventDefault();
+        if (!pingOpt) {
+          showToast('Only Submarines in Ocean provinces (not flooded caverns) can Ping.');
+          return;
+        }
+        void stageOrder(pingOpt.order);
+        showToast(`Staged ${pingOpt.order.label} (reveals 1-hop radius & Caves directly above unit)`);
+      } else if (e.key === 'b' || e.key === 'B') {
+        if (
+          viewState.role !== 'power' ||
+          viewState.phase !== 'Orders' ||
+          !selectedUnitId ||
+          viewState.paused ||
+          viewState.winnerPowerId ||
+          viewState.drawConcluded
+        ) {
+          return;
+        }
+        const opts = viewState.validOrdersByUnit[selectedUnitId] ?? [];
+        const boreOpts = opts.filter((o) => o.category === 'bore');
+        e.preventDefault();
+        if (boreOpts.length === 0) {
+          showToast('Only Cruisers above overlapping Ice Caves can Bore or Fill tunnels.');
+          return;
+        }
+        setSupportSourceProvinceId(null);
+        setConvoyArmyProvinceId(null);
+        setConvoyPickArmyActive(false);
+        setForceConvoyMove(false);
+        setBorePickTargetActive((prev) => {
+          const next = !prev;
+          showToast(
+            next
+              ? 'Bore / Fill Mode active — choose an intersecting Ice Cave below'
+              : 'Bore / Fill Mode cancelled.'
+          );
+          return next;
+        });
       } else if (e.key === 'Escape') {
         if (ambiguousOptions) {
           setAmbiguousOptions(null);
+        } else if (borePickTargetActive) {
+          setBorePickTargetActive(false);
+          showToast('Bore / Fill targeting cancelled.');
         } else if (supportSourceProvinceId) {
           setSupportSourceProvinceId(null);
           showToast('Support targeting cancelled.');
@@ -666,6 +760,7 @@ export default function App() {
     viewState,
     layerMode,
     ambiguousOptions,
+    borePickTargetActive,
     supportSourceProvinceId,
     convoyArmyProvinceId,
     convoyPickArmyActive,
@@ -691,6 +786,7 @@ export default function App() {
       setConvoyArmyProvinceId(null);
       setConvoyPickArmyActive(false);
       setForceConvoyMove(false);
+      setBorePickTargetActive(false);
       setAmbiguousOptions(null);
       setShowPasscodeQuickSwitch(false);
       setSelectedSnapshotId(null);
@@ -719,6 +815,7 @@ export default function App() {
     setConvoyArmyProvinceId(null);
     setConvoyPickArmyActive(false);
     setForceConvoyMove(false);
+    setBorePickTargetActive(false);
     setAmbiguousOptions(null);
     setSelectedSnapshotId(null);
     setPrimaryView('3d');
@@ -777,6 +874,7 @@ export default function App() {
         setConvoyArmyProvinceId(null);
         setConvoyPickArmyActive(false);
         setForceConvoyMove(false);
+        setBorePickTargetActive(false);
         setAmbiguousOptions(null);
       } catch {
         showToast('Network error while staging order.');
@@ -1121,6 +1219,68 @@ export default function App() {
     [token, viewState, showToast]
   );
 
+  const gmTogglePause = useCallback(async () => {
+    if (!token || !viewState) return;
+    try {
+      const res = await fetch(`/api/rooms/${viewState.roomCode}/gm/pause`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ paused: !viewState.paused }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to update pause state.');
+        return;
+      }
+      setViewState(data);
+      showToast(data.paused ? 'Game timers paused.' : 'Game resumed — turn deadline reset.');
+    } catch {
+      showToast('Network error toggling pause state.');
+    }
+  }, [token, viewState, showToast]);
+
+  const toggleDrawVote = useCallback(async () => {
+    if (!token || !viewState) return;
+    try {
+      const res = await fetch(`/api/rooms/${viewState.roomCode}/draw-vote`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json()) as TheatreViewState & { error?: string };
+      if (!res.ok) {
+        showToast(data.error || 'Failed to toggle draw vote.');
+        return;
+      }
+      setViewState(data);
+      if (data.drawConcluded) {
+        showToast('Unanimous Draw reached — operation concluded.');
+      } else {
+        showToast(data.friendlyDrawVoted ? 'Unanimous Draw vote cast.' : 'Draw vote withdrawn.');
+      }
+    } catch {
+      showToast('Network error toggling draw vote.');
+    }
+  }, [token, viewState, showToast]);
+
+  const triggerBoreMode = useCallback(() => {
+    if (!viewState || viewState.role !== 'power' || viewState.phase !== 'Orders' || !selectedUnitId) {
+      return;
+    }
+    const opts = viewState.validOrdersByUnit[selectedUnitId] ?? [];
+    if (!opts.some((o) => o.category === 'bore')) {
+      showToast('Selected unit has no intersecting Ice Caves to Bore or Fill.');
+      return;
+    }
+    setSupportSourceProvinceId(null);
+    setConvoyArmyProvinceId(null);
+    setConvoyPickArmyActive(false);
+    setForceConvoyMove(false);
+    setBorePickTargetActive((prev) => !prev);
+  }, [viewState, selectedUnitId, showToast]);
+
   // Highlight valid targets: Orders mode OR Retreat mode
   const highlightedTargetIds = useMemo(() => {
     const ids = new Set<string>();
@@ -1178,6 +1338,15 @@ export default function App() {
       return ids;
     }
 
+    if (borePickTargetActive) {
+      for (const opt of opts) {
+        if (opt.category === 'bore' && opt.order.targetProvinceId) {
+          ids.add(opt.order.targetProvinceId);
+        }
+      }
+      return ids;
+    }
+
     if (forceConvoyMove || shiftHeld) {
       for (const opt of opts) {
         if (opt.category === 'move' && opt.order.viaConvoy && opt.order.targetProvinceId) {
@@ -1200,11 +1369,12 @@ export default function App() {
     supportSourceProvinceId,
     convoyArmyProvinceId,
     convoyPickArmyActive,
+    borePickTargetActive,
     forceConvoyMove,
     shiftHeld,
   ]);
 
-  // Ghost preview order while hovering a valid target, support destination, or convoy destination
+  // Ghost preview order while hovering a valid target, support destination, convoy destination, or bore target
   const previewOrder = useMemo<Order | null>(() => {
     if (
       !viewState ||
@@ -1238,6 +1408,13 @@ export default function App() {
       return convMatch?.order ?? null;
     }
 
+    if (borePickTargetActive) {
+      const boreMatch = opts.find(
+        (o) => o.category === 'bore' && o.order.targetProvinceId === hoverId
+      );
+      return boreMatch?.order ?? null;
+    }
+
     const selectedUnit = viewState.units.find((u) => u.id === selectedUnitId);
     if (selectedUnit && selectedUnit.provinceId === hoverId) {
       const holdOpt = opts.find((o) => o.category === 'hold');
@@ -1258,6 +1435,7 @@ export default function App() {
     hoveredProvince,
     supportSourceProvinceId,
     convoyArmyProvinceId,
+    borePickTargetActive,
     forceConvoyMove,
     shiftHeld,
   ]);
@@ -1400,6 +1578,27 @@ export default function App() {
         return;
       }
 
+      // LEFT-CLICK: Complete Bore / Fill targeting if active
+      if (
+        viewState.role === 'power' &&
+        viewState.phase === 'Orders' &&
+        selectedUnitId &&
+        borePickTargetActive
+      ) {
+        const allOpts = viewState.validOrdersByUnit[selectedUnitId] ?? [];
+        const boreOpt = allOpts.find(
+          (o) => o.category === 'bore' && o.order.targetProvinceId === provinceId
+        );
+        setBorePickTargetActive(false);
+        if (boreOpt) {
+          void stageOrder(boreOpt.order);
+          showToast(`Staged ${boreOpt.order.label}`);
+        } else {
+          showToast('Cancelled Bore / Fill targeting.');
+        }
+        return;
+      }
+
       // LEFT-CLICK: Direct order staging for already-selected friendly unit during Orders phase
       if (viewState.role === 'power' && viewState.phase === 'Orders' && selectedUnitId) {
         const selectedUnit = viewState.units.find((u) => u.id === selectedUnitId);
@@ -1492,6 +1691,7 @@ export default function App() {
       setConvoyArmyProvinceId(null);
       setConvoyPickArmyActive(false);
       setForceConvoyMove(false);
+      setBorePickTargetActive(false);
       setSelectedProvinceId(provinceId);
       const friendlyUnitHere =
         viewState.role === 'power'
@@ -1510,6 +1710,7 @@ export default function App() {
       supportSourceProvinceId,
       convoyPickArmyActive,
       convoyArmyProvinceId,
+      borePickTargetActive,
       forceConvoyMove,
       stageOrder,
       stageRetreatOrder,
@@ -1526,6 +1727,7 @@ export default function App() {
       setConvoyArmyProvinceId(null);
       setConvoyPickArmyActive(false);
       setForceConvoyMove(false);
+      setBorePickTargetActive(false);
       setAmbiguousOptions(null);
       syncViewToProvinceLayer(unit.provinceId);
     },
@@ -1562,18 +1764,95 @@ export default function App() {
   );
   const displayedViewState = useMemo<TheatreViewState | null>(() => {
     if (!viewState || !activeSnapshot) return viewState;
+    const snapTunnels =
+      timelineMode === 'orders' ? activeSnapshot.preTunnels : activeSnapshot.postTunnels;
     return {
       ...viewState,
       year: activeSnapshot.year,
       season: activeSnapshot.season,
       phase: activeSnapshot.phase,
       turnLabel: activeSnapshot.turnLabel,
+      map: snapTunnels ? buildRoomMap(snapTunnels) : viewState.map,
       provinces:
         timelineMode === 'orders' ? activeSnapshot.preProvinces : activeSnapshot.postProvinces,
       units: timelineMode === 'orders' ? activeSnapshot.preUnits : activeSnapshot.postUnits,
       dislodgedUnits: [],
+      pingRevealedProvinceIds:
+        timelineMode === 'result' ? activeSnapshot.pingRevealedProvinceIds ?? [] : [],
     };
   }, [viewState, activeSnapshot, timelineMode]);
+
+  const activePingRevealedIds = displayedViewState?.pingRevealedProvinceIds ?? [];
+
+  const getVisibleOrderStringsForProvince = useCallback(
+    (pv: TheatreProvinceView | null): string[] => {
+      if (!pv || !displayedViewState || pv.fogged) return [];
+      const provId = pv.province.id;
+      const lines: string[] = [];
+
+      if (activeSnapshot) {
+        if (timelineMode === 'orders') {
+          const unitIdsHere = new Set(pv.units.map((u) => u.id));
+          for (const rec of activeSnapshot.visibleOrders) {
+            if (unitIdsHere.has(rec.order.unitId)) {
+              const statusSuffix =
+                rec.status && rec.status !== 'succeeded' ? ` [${rec.status.toUpperCase()}]` : '';
+              lines.push(`${rec.order.label}${statusSuffix}`);
+            }
+          }
+          for (const rRec of activeSnapshot.visibleRetreats) {
+            if (rRec.originProvinceId === provId) {
+              const statusSuffix =
+                rRec.status !== 'succeeded' ? ` [${rRec.status.toUpperCase()}]` : '';
+              lines.push(`${rRec.order.label}${statusSuffix}`);
+            }
+          }
+        }
+        return lines;
+      }
+
+      const unitIdsHere = new Set(pv.units.map((u) => u.id));
+      const dislodgedIdsHere = new Set(
+        displayedViewState.dislodgedUnits
+          .filter((d) => d.dislodgedFromProvinceId === provId)
+          .map((d) => d.unit.id)
+      );
+
+      if (displayedViewState.role === 'gm') {
+        for (const sheet of Object.values(displayedViewState.allOrdersByPower ?? {})) {
+          for (const ord of Object.values(sheet)) {
+            if (unitIdsHere.has(ord.unitId)) lines.push(ord.label);
+          }
+        }
+        for (const sheet of Object.values(displayedViewState.allRetreatOrdersByPower ?? {})) {
+          for (const rOrd of Object.values(sheet)) {
+            if (dislodgedIdsHere.has(rOrd.unitId)) lines.push(rOrd.label);
+          }
+        }
+        for (const sheet of Object.values(displayedViewState.allBuildOrdersByPower ?? {})) {
+          for (const bOrd of Object.values(sheet)) {
+            if (bOrd.provinceId === provId || (bOrd.unitId && unitIdsHere.has(bOrd.unitId))) {
+              lines.push(bOrd.label);
+            }
+          }
+        }
+      } else {
+        for (const ord of Object.values(displayedViewState.friendlyOrders)) {
+          if (unitIdsHere.has(ord.unitId)) lines.push(ord.label);
+        }
+        for (const rOrd of Object.values(displayedViewState.friendlyRetreatOrders)) {
+          if (dislodgedIdsHere.has(rOrd.unitId)) lines.push(rOrd.label);
+        }
+        for (const bOrd of Object.values(displayedViewState.friendlyBuildOrders)) {
+          if (bOrd.provinceId === provId || (bOrd.unitId && unitIdsHere.has(bOrd.unitId))) {
+            lines.push(bOrd.label);
+          }
+        }
+      }
+      return lines;
+    },
+    [displayedViewState, activeSnapshot, timelineMode]
+  );
 
   if (!token || !viewState || !displayedViewState) {
     return (
@@ -1591,6 +1870,44 @@ export default function App() {
 
   const powerById = new Map(viewState.powers.map((p) => [p.id, p]));
   const hasTimelineBar = viewState.timeline.length > 0;
+  const countdownText = formatDeadlineCountdown(
+    viewState.phaseDeadlineAt,
+    viewState.inGracePeriod,
+    viewState.paused,
+    viewState.winnerPowerId,
+    viewState.drawConcluded,
+    nowMs
+  );
+  const isGameEnded = Boolean(viewState.winnerPowerId || viewState.drawConcluded);
+  const winnerPower = viewState.winnerPowerId ? powerById.get(viewState.winnerPowerId) : undefined;
+  const isSurvivingViewer =
+    viewState.role === 'power' &&
+    Boolean(viewState.viewerPowerId && viewState.survivingPowerIds.includes(viewState.viewerPowerId));
+
+  const boreOptionsForSelected: ValidOrderOption[] =
+    viewState.role === 'power' &&
+    viewState.phase === 'Orders' &&
+    selectedUnitId &&
+    !activeSnapshot &&
+    borePickTargetActive
+      ? (viewState.validOrdersByUnit[selectedUnitId] ?? []).filter((o) => o.category === 'bore')
+      : [];
+
+  const selectedInspectPv = selectedProvinceId
+    ? displayedViewState.provinces.find((p) => p.province.id === selectedProvinceId) ?? null
+    : null;
+  const fallbackInspectPv = fallbackTunnelProvinceId
+    ? displayedViewState.provinces.find((p) => p.province.id === fallbackTunnelProvinceId) ?? null
+    : null;
+  const sidebarInspectPv =
+    hoveredProvince ||
+    selectedInspectPv ||
+    fallbackInspectPv ||
+    displayedViewState.provinces[0] ||
+    null;
+
+  const hoveredOrderLines = getVisibleOrderStringsForProvince(hoveredProvince);
+  const sidebarOrderLines = getVisibleOrderStringsForProvince(sidebarInspectPv);
 
   const supportSourcePv = supportSourceProvinceId
     ? displayedViewState.provinces.find((p) => p.province.id === supportSourceProvinceId)
@@ -1675,6 +1992,8 @@ export default function App() {
               highlightedTargetIds={highlightedTargetIds}
               previewOrder={activeSnapshot ? null : previewOrder}
               hideLiveOrders={Boolean(activeSnapshot && timelineMode === 'result')}
+              showPingAlerts={showPingAlerts}
+              pingRevealedProvinceIds={activePingRevealedIds}
               historicalOrders={
                 activeSnapshot && timelineMode === 'orders' ? activeSnapshot.visibleOrders : undefined
               }
@@ -1809,6 +2128,8 @@ export default function App() {
           highlightedTargetIds={highlightedTargetIds}
           previewOrder={activeSnapshot ? null : previewOrder}
           hideLiveOrders={Boolean(activeSnapshot && timelineMode === 'result')}
+          showPingAlerts={showPingAlerts}
+          pingRevealedProvinceIds={activePingRevealedIds}
           historicalOrders={
             activeSnapshot && timelineMode === 'orders' ? activeSnapshot.visibleOrders : undefined
           }
@@ -1866,6 +2187,31 @@ export default function App() {
           <span className="whitespace-nowrap shrink-0 tabular-nums">
             {viewState.turnLabel} · {viewState.phase}
           </span>
+          {countdownText && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className={`inline-flex items-center gap-1 font-mono text-[11px] whitespace-nowrap shrink-0 tabular-nums ${
+                  isGameEnded
+                    ? 'text-emerald-300 font-semibold'
+                    : viewState.paused
+                    ? 'text-amber-300 font-semibold'
+                    : viewState.inGracePeriod
+                    ? 'text-amber-300'
+                    : 'text-sky-300'
+                }`}
+              >
+                {isGameEnded ? (
+                  <Award className="w-3.5 h-3.5" />
+                ) : viewState.paused ? (
+                  <Pause className="w-3.5 h-3.5" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5" />
+                )}
+                {countdownText}
+              </span>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           {viewState.role === 'gm' ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-amber-300 whitespace-nowrap shrink-0">
@@ -1880,6 +2226,24 @@ export default function App() {
               />
               {viewState.viewerPower?.name}
             </span>
+          )}
+          {isSurvivingViewer && !isGameEnded && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => void toggleDrawVote()}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  viewState.friendlyDrawVoted
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30'
+                    : 'bg-[#111924] text-slate-300 border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-200'
+                }`}
+                title="Toggle unanimous draw vote among surviving powers"
+              >
+                <Handshake className="w-3 h-3" />
+                Draw {viewState.drawVotedPowerIds.length}/{viewState.survivingPowerIds.length}
+              </button>
+            </>
           )}
           <span aria-hidden="true">·</span>
           <button
@@ -1913,6 +2277,18 @@ export default function App() {
           Leave Room
         </button>
       </header>
+
+      {/* Solo Victory or Unanimous Draw Concluding Banner */}
+      {isGameEnded && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-[#0D141E] border border-emerald-500/60 rounded-lg shadow-2xl flex items-center gap-2.5 text-xs text-emerald-200">
+          <Award className="w-4 h-4 text-emerald-300 shrink-0" />
+          <span className="font-semibold text-emerald-300">
+            {winnerPower
+              ? `Solo Victory: ${winnerPower.name} (${winnerPower.code}) reached 31+ Supply Centers!`
+              : 'Unanimous Draw Concluded — All surviving powers agreed to a draw.'}
+          </span>
+        </div>
+      )}
 
       {/* Compact Timeline Bar below Top Header */}
       <TimelineBar
@@ -2042,6 +2418,13 @@ export default function App() {
                   .join(', ')}
               </div>
             )}
+            {hoveredOrderLines.length > 0 && (
+              <div className="pt-1 border-t border-slate-800/70 space-y-0.5 font-mono text-[11px] text-amber-300">
+                {hoveredOrderLines.map((line, i) => (
+                  <div key={i}>Order: {line}</div>
+                ))}
+              </div>
+            )}
             <div className="h-4 pt-0.5 font-mono truncate">
               {previewOrder && !activeSnapshot ? (
                 <span className="text-sky-300">Preview: {previewOrder.label}</span>
@@ -2083,6 +2466,9 @@ export default function App() {
         highlightedTargetIds={highlightedTargetIds}
         previewOrder={activeSnapshot ? null : previewOrder}
         hideLiveOrders={Boolean(activeSnapshot && timelineMode === 'result')}
+        showPingAlerts={showPingAlerts}
+        pingRevealedProvinceIds={activePingRevealedIds}
+        hoveredOrderLines={sidebarOrderLines}
         historicalOrders={
           activeSnapshot && timelineMode === 'orders' ? activeSnapshot.visibleOrders : undefined
         }
@@ -2142,6 +2528,30 @@ export default function App() {
               setForceConvoyMove(false);
             }}
             className="text-slate-400 hover:text-slate-200 font-mono"
+          >
+            [Esc]
+          </button>
+        </div>
+      )}
+
+      {/* Bore / Fill Tunnel Target Prompt */}
+      {boreOptionsForSelected.length > 0 && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 bg-[#0D141E] border border-amber-500/60 rounded-lg px-4 py-2 shadow-2xl flex flex-wrap items-center gap-2 text-xs max-w-[92vw]">
+          <span className="font-semibold text-amber-300">Bore / Fill Cave:</span>
+          {boreOptionsForSelected.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => void stageOrder(opt.order)}
+              className="px-2.5 py-1 text-xs font-mono bg-[#15202E] hover:bg-amber-400 hover:text-slate-950 text-amber-200 border border-amber-500/40 rounded transition-colors whitespace-nowrap"
+            >
+              {opt.order.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setBorePickTargetActive(false)}
+            className="text-slate-400 hover:text-slate-200 font-mono ml-1"
           >
             [Esc]
           </button>
@@ -2213,6 +2623,9 @@ export default function App() {
         onTestAdjudicator={testAdjudicator}
         onGmDemoRandomize={gmDemoRandomize}
         onGmTakeoverPower={gmTakeoverPower}
+        onGmTogglePause={gmTogglePause}
+        onToggleDrawVote={toggleDrawVote}
+        onTriggerBoreMode={triggerBoreMode}
         onFocusProvince={handleFocusProvince}
       />
 
@@ -2241,6 +2654,14 @@ export default function App() {
           <span className="text-slate-600">·</span>
           <span>
             <strong className="font-mono text-purple-300">C / Shift+Click</strong> Convoy
+          </span>
+          <span className="text-slate-600">·</span>
+          <span>
+            <strong className="font-mono text-cyan-300">P</strong> Ping (Ocean Sub)
+          </span>
+          <span className="text-slate-600">·</span>
+          <span>
+            <strong className="font-mono text-amber-300">B</strong> Bore / Fill (Cruiser)
           </span>
           <span className="text-slate-600">·</span>
           <span>
@@ -2353,6 +2774,21 @@ export default function App() {
           >
             <GitBranch className="w-3.5 h-3.5" />
             Tunnels
+          </button>
+
+          {/* Ping Alert (!) Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowPingAlerts((p) => !p)}
+            title="Show or hide red ! alerts on your units spotted by enemy sonar Pings"
+            className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+              showPingAlerts
+                ? 'bg-red-500/15 text-red-300 border-red-500/45'
+                : 'bg-[#070B10] text-slate-400 border-slate-800 hover:text-slate-200'
+            }`}
+          >
+            <AlertCircle className="w-3.5 h-3.5" />
+            Ping Alerts
           </button>
 
           {/* Reset Camera */}

@@ -1,3 +1,7 @@
+import {
+  getIntersectingCavesForOcean,
+  getIntersectingCavesForSurface,
+} from './europaMap.ts';
 import type {
   BuildOrder,
   DislodgedUnitState,
@@ -43,6 +47,25 @@ export function canUnitConvoy(unitType: UnitState['type'], province: ProvinceDef
     return province.layer === 'ocean' || (province.layer === 'caves' && province.terrain === 'flooded-cavern');
   }
   return false;
+}
+
+/**
+ * Whether a unit of `supporterType` in `supporterOrigin` can legally grant Support
+ * to `supportedType` at/into `dest`. Normally requires direct adjacency plus ability to
+ * occupy `dest`, except Surface Cruisers may also support Armies into tunnel-connected
+ * Ice Caves even though Cruisers cannot move there.
+ */
+export function canUnitSupportInto(
+  supporterType: UnitState['type'],
+  supporterOrigin: ProvinceDef,
+  supportedType: UnitState['type'],
+  dest: ProvinceDef
+): boolean {
+  const isNeighbor = supporterOrigin.neighbors.includes(dest.id);
+  const isTunnel = supporterOrigin.tunnelsTo.includes(dest.id);
+  if (!isNeighbor && !isTunnel) return false;
+  if (canUnitOccupyProvince(supporterType, dest)) return true;
+  return supporterType === 'cruiser' && supportedType === 'army' && isTunnel;
 }
 
 /**
@@ -206,9 +229,281 @@ export function findFriendlyConvoyPath(
   return null;
 }
 
+interface ConvoyFlowEdge {
+  to: number;
+  rev: number;
+  cap: number;
+  cost: number;
+  isForward: boolean;
+}
+
+/**
+ * Finds a simple (non-repeating) convoy carrier chain from `originProvinceId` to `targetProvinceId`
+ * that passes through `requiredCarrierId` using only carriers in `availableCarrierIds` (never
+ * reusing any carrier or routing back through origin/target). Solved via unit-vertex-capacity
+ * min-cost max-flow = 2 (Menger's theorem).
+ */
+export function findSimpleConvoyPathThrough(
+  originProvinceId: string,
+  targetProvinceId: string,
+  requiredCarrierId: string,
+  availableCarrierIds: Set<string>,
+  map: EuropaMap,
+  costFn?: (carrierProvId: string) => number
+): ProvinceDef[] | null {
+  if (
+    originProvinceId === targetProvinceId ||
+    requiredCarrierId === originProvinceId ||
+    requiredCarrierId === targetProvinceId ||
+    !availableCarrierIds.has(requiredCarrierId)
+  ) {
+    return null;
+  }
+
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  const origin = byId.get(originProvinceId);
+  const target = byId.get(targetProvinceId);
+  const reqProv = byId.get(requiredCarrierId);
+  if (!origin || !target || !reqProv || !canUnitOccupyProvince('army', target)) {
+    return null;
+  }
+
+  const intermediateIds: string[] = [];
+  const carrierIdx = new Map<string, number>();
+  for (const id of availableCarrierIds) {
+    if (id !== originProvinceId && id !== targetProvinceId && id !== requiredCarrierId && byId.has(id)) {
+      carrierIdx.set(id, intermediateIds.length);
+      intermediateIds.push(id);
+    }
+  }
+
+  const SRC = 0;
+  const S_NODE = 1;
+  const T_NODE = 2;
+  const SINK = 3;
+  const nodeCount = 4 + 2 * intermediateIds.length;
+  const adj: ConvoyFlowEdge[][] = Array.from({ length: nodeCount }, () => []);
+
+  const addEdge = (u: number, v: number, cap: number, cost: number) => {
+    adj[u].push({ to: v, rev: adj[v].length, cap, cost, isForward: true });
+    adj[v].push({ to: u, rev: adj[u].length - 1, cap: 0, cost: -cost, isForward: false });
+  };
+
+  addEdge(S_NODE, SINK, 1, 0);
+  addEdge(T_NODE, SINK, 1, 0);
+
+  const uniqueAdj = (p: ProvinceDef): string[] =>
+    Array.from(new Set([...p.neighbors, ...p.tunnelsTo]));
+
+  for (const nId of uniqueAdj(reqProv)) {
+    if (nId === originProvinceId) {
+      addEdge(SRC, S_NODE, 1, 1);
+    } else if (nId === targetProvinceId) {
+      addEdge(SRC, T_NODE, 1, 1);
+    } else {
+      const idx = carrierIdx.get(nId);
+      if (idx !== undefined) {
+        addEdge(SRC, 4 + 2 * idx, 1, 0);
+      }
+    }
+  }
+
+  for (let i = 0; i < intermediateIds.length; i++) {
+    const provId = intermediateIds[i];
+    const prov = byId.get(provId)!;
+    const inN = 4 + 2 * i;
+    const outN = inN + 1;
+    const cCost = Math.max(1, costFn ? costFn(provId) : 1);
+    addEdge(inN, outN, 1, cCost);
+
+    for (const nId of uniqueAdj(prov)) {
+      if (nId === originProvinceId) {
+        addEdge(outN, S_NODE, 1, 1);
+      } else if (nId === targetProvinceId) {
+        addEdge(outN, T_NODE, 1, 1);
+      } else if (nId !== provId) {
+        const otherIdx = carrierIdx.get(nId);
+        if (otherIdx !== undefined) {
+          addEdge(outN, 4 + 2 * otherIdx, 1, 0);
+        }
+      }
+    }
+  }
+
+  // Two shortest augmenting paths from SRC to SINK
+  const dist = new Array<number>(nodeCount);
+  const prevNode = new Array<number>(nodeCount);
+  const prevEdge = new Array<number>(nodeCount);
+  const inQueue = new Array<boolean>(nodeCount);
+
+  for (let pass = 0; pass < 2; pass++) {
+    dist.fill(Infinity);
+    prevNode.fill(-1);
+    prevEdge.fill(-1);
+    inQueue.fill(false);
+
+    dist[SRC] = 0;
+    const queue: number[] = [SRC];
+    inQueue[SRC] = true;
+
+    for (let qHead = 0; qHead < queue.length; qHead++) {
+      const u = queue[qHead];
+      inQueue[u] = false;
+      const edges = adj[u];
+      for (let ei = 0; ei < edges.length; ei++) {
+        const e = edges[ei];
+        if (e.cap > 0 && dist[u] + e.cost < dist[e.to]) {
+          dist[e.to] = dist[u] + e.cost;
+          prevNode[e.to] = u;
+          prevEdge[e.to] = ei;
+          if (!inQueue[e.to]) {
+            queue.push(e.to);
+            inQueue[e.to] = true;
+          }
+        }
+      }
+    }
+
+    if (prevNode[SINK] === -1) {
+      return null;
+    }
+
+    let v = SINK;
+    while (v !== SRC) {
+      const u = prevNode[v];
+      const ei = prevEdge[v];
+      const e = adj[u][ei];
+      e.cap -= 1;
+      adj[v][e.rev].cap += 1;
+      v = u;
+    }
+  }
+
+  // Decompose the two vertex-disjoint branches leaving SRC
+  let pathFromS: ProvinceDef[] | null = null;
+  let pathToT: ProvinceDef[] | null = null;
+
+  for (const e0 of adj[SRC]) {
+    if (!e0.isForward || e0.cap !== 0) continue;
+    let curr = e0.to;
+    const branch: ProvinceDef[] = [];
+    const visited = new Set<number>([SRC]);
+    let end: 'S' | 'T' | null = null;
+
+    while (!end) {
+      if (visited.has(curr)) break;
+      visited.add(curr);
+      if (curr === S_NODE) {
+        end = 'S';
+        break;
+      }
+      if (curr === T_NODE) {
+        end = 'T';
+        break;
+      }
+      const idx = Math.floor((curr - 4) / 2);
+      const prov = byId.get(intermediateIds[idx]);
+      if (prov) branch.push(prov);
+      const outN = curr + 1;
+      const nextEdge = adj[outN].find((edge) => edge.isForward && edge.cap === 0);
+      if (!nextEdge) break;
+      curr = nextEdge.to;
+    }
+
+    if (end === 'S') {
+      pathFromS = branch.reverse();
+    } else if (end === 'T') {
+      pathToT = branch;
+    }
+  }
+
+  if (!pathFromS || !pathToT) return null;
+  return [...pathFromS, reqProv, ...pathToT];
+}
+
+function findLowestCostConvoyPath(
+  originProvinceId: string,
+  targetProvinceId: string,
+  availableCarrierIds: Set<string>,
+  map: EuropaMap,
+  costFn?: (carrierProvId: string) => number
+): ProvinceDef[] | null {
+  if (originProvinceId === targetProvinceId || availableCarrierIds.size === 0) return null;
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  const origin = byId.get(originProvinceId);
+  const target = byId.get(targetProvinceId);
+  if (!origin || !target || !canUnitOccupyProvince('army', target)) return null;
+
+  const dist = new Map<string, number>();
+  const parent = new Map<string, string | null>();
+  const pending: string[] = [];
+
+  for (const adjId of new Set([...origin.neighbors, ...origin.tunnelsTo])) {
+    if (adjId === targetProvinceId || adjId === originProvinceId) continue;
+    if (!availableCarrierIds.has(adjId) || !byId.has(adjId)) continue;
+    const w = Math.max(1, costFn ? costFn(adjId) : 1);
+    const prevD = dist.get(adjId);
+    if (prevD === undefined || w < prevD) {
+      dist.set(adjId, w);
+      parent.set(adjId, null);
+      if (prevD === undefined) pending.push(adjId);
+    }
+  }
+
+  let bestEndId: string | null = null;
+  let bestEndDist = Infinity;
+
+  while (pending.length > 0) {
+    let minIdx = 0;
+    let minDist = dist.get(pending[0]) ?? Infinity;
+    for (let i = 1; i < pending.length; i++) {
+      const d = dist.get(pending[i]) ?? Infinity;
+      if (d < minDist) {
+        minDist = d;
+        minIdx = i;
+      }
+    }
+    const currId = pending.splice(minIdx, 1)[0];
+    if (minDist >= bestEndDist) continue;
+
+    const currProv = byId.get(currId);
+    if (!currProv) continue;
+    const adjList = Array.from(new Set([...currProv.neighbors, ...currProv.tunnelsTo]));
+    if (adjList.includes(targetProvinceId)) {
+      bestEndId = currId;
+      bestEndDist = minDist;
+      continue;
+    }
+
+    for (const nextId of adjList) {
+      if (nextId === originProvinceId || nextId === targetProvinceId) continue;
+      if (!availableCarrierIds.has(nextId) || !byId.has(nextId)) continue;
+      const nextDist = minDist + Math.max(1, costFn ? costFn(nextId) : 1);
+      const prevD = dist.get(nextId);
+      if (prevD === undefined || nextDist < prevD) {
+        dist.set(nextId, nextDist);
+        parent.set(nextId, currId);
+        if (prevD === undefined) pending.push(nextId);
+      }
+    }
+  }
+
+  if (!bestEndId) return null;
+  const chain: ProvinceDef[] = [];
+  let trace: string | null = bestEndId;
+  while (trace) {
+    const prov = byId.get(trace);
+    if (prov) chain.push(prov);
+    trace = parent.get(trace) ?? null;
+  }
+  chain.reverse();
+  return chain;
+}
+
 /**
  * Finds the shortest chain of visible convoy-capable Cruisers/Submarines (from any power)
- * connecting `originProvinceId` to `targetProvinceId`. Prefers carriers in `preferredCarrierProvinceIds`.
+ * connecting `originProvinceId` to `targetProvinceId`. Prioritizes routes passing through
+ * carriers in `preferredCarrierProvinceIds`.
  */
 export function findAnyConvoyPath(
   originProvinceId: string,
@@ -220,32 +515,234 @@ export function findAnyConvoyPath(
   const byId = new Map(map.provinces.map((p) => [p.id, p]));
   const origin = byId.get(originProvinceId);
   const target = byId.get(targetProvinceId);
-  if (!origin || !target || !canUnitOccupyProvince('army', target)) return null;
+  if (!origin || !target || origin.id === target.id || !canUnitOccupyProvince('army', target)) {
+    return null;
+  }
 
-  const carriersByProv = new Map<string, ProvinceDef>();
+  const carrierIds = new Set<string>();
   for (const u of allVisibleUnits) {
     const p = byId.get(u.provinceId);
     if (p && canUnitConvoy(u.type, p)) {
-      carriersByProv.set(p.id, p);
+      carrierIds.add(p.id);
+    }
+  }
+  if (carrierIds.size === 0) return null;
+
+  const costFn = (id: string) => (preferredCarrierProvinceIds?.has(id) ? 1 : 20);
+  if (preferredCarrierProvinceIds && preferredCarrierProvinceIds.size > 0) {
+    let bestChain: ProvinceDef[] | null = null;
+    let bestScore = Infinity;
+    for (const prefId of preferredCarrierProvinceIds) {
+      if (!carrierIds.has(prefId)) continue;
+      const cand = findSimpleConvoyPathThrough(
+        originProvinceId,
+        targetProvinceId,
+        prefId,
+        carrierIds,
+        map,
+        costFn
+      );
+      if (cand) {
+        const score =
+          cand.reduce((acc, p) => acc + costFn(p.id), 0) + cand.length * 0.001;
+        if (score < bestScore) {
+          bestScore = score;
+          bestChain = cand;
+        }
+      }
+    }
+    if (bestChain) return bestChain;
+  }
+
+  return findLowestCostConvoyPath(originProvinceId, targetProvinceId, carrierIds, map, costFn);
+}
+
+/**
+ * Live-preview convoy helper for any convoy route (both army convoyed moves and convoying-unit
+ * implied order previews):
+ * 1. If a preferred carrier (staged/hovered convoy order) is supplied, tries to route through it
+ *    using purely friendly carriers first, or across a visible mixed-power bridge if needed.
+ * 2. Otherwise tries a purely friendly chain first, or a visible mixed-power bridge if needed.
+ * 3. Always strips out other powers' convoying units from the returned waypoints so live preview
+ *    only traces through `friendlyPowerId`'s own convoying units.
+ */
+export function findLivePreviewConvoyPathForRoute(
+  originProvinceId: string,
+  targetProvinceId: string,
+  friendlyPowerId: string | undefined,
+  allVisibleUnits: UnitState[],
+  map: EuropaMap,
+  preferredCarrierProvinceIds?: Set<string>
+): ProvinceDef[] | null {
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  const origin = byId.get(originProvinceId);
+  const target = byId.get(targetProvinceId);
+  if (!origin || !target || origin.id === target.id || !canUnitOccupyProvince('army', target)) {
+    return null;
+  }
+
+  const friendlyMap = new Map<string, boolean>();
+  for (const u of allVisibleUnits) {
+    const p = byId.get(u.provinceId);
+    if (p && canUnitConvoy(u.type, p)) {
+      const isF = Boolean(friendlyPowerId && u.powerId === friendlyPowerId);
+      if (!friendlyMap.has(p.id) || isF) {
+        friendlyMap.set(p.id, isF);
+      }
+    }
+  }
+  if (friendlyMap.size === 0) return null;
+
+  const friendlyCarrierIds = new Set<string>();
+  const allCarrierIds = new Set<string>();
+  for (const [id, isF] of friendlyMap.entries()) {
+    allCarrierIds.add(id);
+    if (isF) friendlyCarrierIds.add(id);
+  }
+
+  const friendlyCostFn = (id: string) => (preferredCarrierProvinceIds?.has(id) ? 1 : 20);
+  const mixedCostFn = (id: string) => {
+    const isF = friendlyMap.get(id) ?? false;
+    const isP = Boolean(preferredCarrierProvinceIds?.has(id));
+    if (isF) return isP ? 1 : 50;
+    return isP ? 1000 : 2000;
+  };
+  const score = (chain: ProvinceDef[], fn: (id: string) => number) =>
+    chain.reduce((acc, p) => acc + fn(p.id), 0) + chain.length * 0.001;
+
+  if (preferredCarrierProvinceIds && preferredCarrierProvinceIds.size > 0) {
+    // Prefer friendly-only chain through a preferred friendly carrier
+    if (friendlyCarrierIds.size > 0) {
+      let bestFriendly: ProvinceDef[] | null = null;
+      let bestScore = Infinity;
+      for (const prefId of preferredCarrierProvinceIds) {
+        if (!friendlyCarrierIds.has(prefId)) continue;
+        const cand = findSimpleConvoyPathThrough(
+          originProvinceId,
+          targetProvinceId,
+          prefId,
+          friendlyCarrierIds,
+          map,
+          friendlyCostFn
+        );
+        if (cand) {
+          const s = score(cand, friendlyCostFn);
+          if (s < bestScore) {
+            bestScore = s;
+            bestFriendly = cand;
+          }
+        }
+      }
+      if (bestFriendly) return bestFriendly;
+    }
+
+    // If the preferred carrier must bridge with foreign units, find best mixed chain through it
+    let bestMixed: ProvinceDef[] | null = null;
+    let bestMixedScore = Infinity;
+    for (const prefId of preferredCarrierProvinceIds) {
+      if (!allCarrierIds.has(prefId)) continue;
+      const cand = findSimpleConvoyPathThrough(
+        originProvinceId,
+        targetProvinceId,
+        prefId,
+        allCarrierIds,
+        map,
+        mixedCostFn
+      );
+      if (cand) {
+        const s = score(cand, mixedCostFn);
+        if (s < bestMixedScore) {
+          bestMixedScore = s;
+          bestMixed = cand;
+        }
+      }
+    }
+    if (bestMixed) {
+      const friendlyOnly = bestMixed.filter((p) => friendlyMap.get(p.id));
+      return friendlyOnly.length > 0 ? friendlyOnly : null;
     }
   }
 
-  if (carriersByProv.size === 0) return null;
+  if (friendlyCarrierIds.size > 0) {
+    const friendlyChain = findLowestCostConvoyPath(
+      originProvinceId,
+      targetProvinceId,
+      friendlyCarrierIds,
+      map,
+      friendlyCostFn
+    );
+    if (friendlyChain && friendlyChain.length > 0) {
+      return friendlyChain;
+    }
+  }
 
-  const sortPreferredFirst = (ids: string[]) => {
-    if (!preferredCarrierProvinceIds || preferredCarrierProvinceIds.size === 0) return ids;
-    return [...ids].sort((a, b) => {
-      const aPref = preferredCarrierProvinceIds.has(a) ? 0 : 1;
-      const bPref = preferredCarrierProvinceIds.has(b) ? 0 : 1;
-      return aPref - bPref;
-    });
-  };
+  const mixedChain = findLowestCostConvoyPath(
+    originProvinceId,
+    targetProvinceId,
+    allCarrierIds,
+    map,
+    mixedCostFn
+  );
+  if (!mixedChain) return null;
+  const friendlyOnly = mixedChain.filter((p) => friendlyMap.get(p.id));
+  return friendlyOnly.length > 0 ? friendlyOnly : null;
+}
 
+/**
+ * Live-preview convoy helper for an army unit: delegates to `findLivePreviewConvoyPathForRoute`
+ * using the army's own power as the friendly power.
+ */
+export function findLivePreviewConvoyPath(
+  army: UnitState,
+  targetProvinceId: string,
+  allVisibleUnits: UnitState[],
+  map: EuropaMap,
+  preferredCarrierProvinceIds?: Set<string>
+): ProvinceDef[] | null {
+  if (army.type !== 'army') return null;
+  return findLivePreviewConvoyPathForRoute(
+    army.provinceId,
+    targetProvinceId,
+    army.powerId,
+    allVisibleUnits,
+    map,
+    preferredCarrierProvinceIds
+  );
+}
+
+/**
+ * Orders a viewer-visible subset of convoy carrier provinces between `originProvinceId`
+ * and `targetProvinceId`. If the visible carriers alone form a connected chain, returns
+ * the shortest BFS chain; otherwise returns the visible carriers ordered by progression
+ * from origin to destination without consulting hidden/non-convoying units.
+ */
+export function orderVisibleConvoyWaypoints(
+  originProvinceId: string,
+  targetProvinceId: string,
+  visibleCarrierProvinceIds: string[],
+  map: EuropaMap
+): ProvinceDef[] {
+  if (visibleCarrierProvinceIds.length === 0) return [];
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  const origin = byId.get(originProvinceId);
+  const target = byId.get(targetProvinceId);
+  if (!origin || !target) return [];
+
+  const uniqueCarrierIds = Array.from(
+    new Set(
+      visibleCarrierProvinceIds.filter(
+        (id) => id !== originProvinceId && id !== targetProvinceId && byId.has(id)
+      )
+    )
+  );
+  if (uniqueCarrierIds.length === 0) return [];
+
+  const carrierSet = new Set(uniqueCarrierIds);
   const parent = new Map<string, string | null>();
   const queue: string[] = [];
 
-  for (const adjId of sortPreferredFirst([...origin.neighbors, ...origin.tunnelsTo])) {
-    if (carriersByProv.has(adjId) && !parent.has(adjId)) {
+  for (const adjId of [...origin.neighbors, ...origin.tunnelsTo]) {
+    if (carrierSet.has(adjId) && !parent.has(adjId)) {
       parent.set(adjId, null);
       queue.push(adjId);
     }
@@ -255,7 +752,6 @@ export function findAnyConvoyPath(
     const currId = queue.shift()!;
     const currProv = byId.get(currId);
     if (!currProv) continue;
-
     const adjList = [...currProv.neighbors, ...currProv.tunnelsTo];
     if (adjList.includes(targetProvinceId)) {
       const chain: ProvinceDef[] = [];
@@ -268,27 +764,46 @@ export function findAnyConvoyPath(
       chain.reverse();
       return chain;
     }
-
-    for (const nextId of sortPreferredFirst(adjList)) {
-      if (carriersByProv.has(nextId) && !parent.has(nextId)) {
+    for (const nextId of adjList) {
+      if (carrierSet.has(nextId) && !parent.has(nextId)) {
         parent.set(nextId, currId);
         queue.push(nextId);
       }
     }
   }
 
-  return null;
+  const angleBetween = (a: ProvinceDef, b: ProvinceDef): number => {
+    const dot =
+      a.centroid.x * b.centroid.x +
+      a.centroid.y * b.centroid.y +
+      a.centroid.z * b.centroid.z;
+    return Math.acos(Math.max(-1, Math.min(1, dot)));
+  };
+
+  return uniqueCarrierIds
+    .map((id) => byId.get(id)!)
+    .sort((a, b) => {
+      const dA = angleBetween(origin, a);
+      const tA = angleBetween(a, target);
+      const rA = dA / Math.max(1e-5, dA + tA);
+      const dB = angleBetween(origin, b);
+      const tB = angleBetween(b, target);
+      const rB = dB / Math.max(1e-5, dB + tB);
+      return rA - rB;
+    });
 }
 
 /**
  * Computes the visible province IDs for a given power under Europa Fog of War rules:
  * - Surface layer: 100% visible to everyone.
- * - Ice Caves & Subsurface Ocean: visible only if occupied by or adjacent (including via tunnel) to a friendly unit.
+ * - Ice Caves: visible if occupied by, owned as an SC by, or directly adjacent (1 hop, excluding Ocean layer) to a friendly unit or owned Supply Center.
+ * - Subsurface Ocean: zero passive visibility radius (units in Ocean see only their own occupied province).
  */
 export function computeVisibleProvinceIds(
   powerId: string,
   allUnits: UnitState[],
-  map: EuropaMap
+  map: EuropaMap,
+  ownership: Record<string, string | null> = {}
 ): Set<string> {
   const visible = new Set<string>();
   const byId = new Map(map.provinces.map((p) => [p.id, p]));
@@ -297,6 +812,16 @@ export function computeVisibleProvinceIds(
     if (prov.layer === 'surface') {
       visible.add(prov.id);
     }
+    if (prov.isSupplyCenter && ownership[prov.id] === powerId) {
+      visible.add(prov.id);
+      if (prov.layer !== 'ocean') {
+        for (const adjId of [...prov.neighbors, ...prov.tunnelsTo]) {
+          const adjProv = byId.get(adjId);
+          if (adjProv?.layer === 'ocean') continue;
+          visible.add(adjId);
+        }
+      }
+    }
   }
 
   for (const unit of allUnits) {
@@ -304,7 +829,11 @@ export function computeVisibleProvinceIds(
     visible.add(unit.provinceId);
     const prov = byId.get(unit.provinceId);
     if (!prov) continue;
+    // Oceans have zero passive visibility radius
+    if (prov.layer === 'ocean') continue;
     for (const adjId of [...prov.neighbors, ...prov.tunnelsTo]) {
+      const adjProv = byId.get(adjId);
+      if (adjProv?.layer === 'ocean') continue;
       visible.add(adjId);
     }
   }
@@ -313,7 +842,36 @@ export function computeVisibleProvinceIds(
 }
 
 /**
- * Computes all legal orders (Hold, Move, Convoyed Move, Support, Convoy) for a friendly unit,
+ * Computes all province IDs revealed by successful Ocean Submarine Ping orders:
+ * - All provinces within 1 province of the pinging unit (ping origin, neighbors, and vertical tunnels — normal FoW visibility)
+ * - Every Ice Cave cell geometrically overlapping ONLY the ping origin province itself (not neighbor Ocean cells)
+ */
+export function computeOceanPingRevealedIds(
+  pingOriginProvinceIds: string[],
+  map: EuropaMap
+): string[] {
+  if (pingOriginProvinceIds.length === 0) return [];
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  const revealed = new Set<string>();
+
+  for (const originId of pingOriginProvinceIds) {
+    const origin = byId.get(originId);
+    if (!origin || origin.layer !== 'ocean') continue;
+
+    revealed.add(origin.id);
+    for (const adjId of [...origin.neighbors, ...origin.tunnelsTo]) {
+      revealed.add(adjId);
+    }
+    for (const overlapCave of getIntersectingCavesForOcean(origin.id, map)) {
+      revealed.add(overlapCave.id);
+    }
+  }
+
+  return Array.from(revealed);
+}
+
+/**
+ * Computes all legal orders (Hold, Move, Convoyed Move, Support, Convoy, Ping, Bore) for a friendly unit,
  * using only units visible to that player (respecting Fog of War).
  */
 export function generateValidOrdersForUnit(
@@ -383,15 +941,14 @@ export function generateValidOrdersForUnit(
     }
   }
 
-  // 4. SUPPORT (can support any visible unit holding or moving into a province this unit can directly reach)
-  const supportReachableIds = new Set(directDestinations.map((d) => d.id));
+  // 4. SUPPORT (can support any visible unit holding or moving into a province this unit can legally support into)
   for (const other of visibleUnits) {
     if (other.id === unit.id) continue;
     const otherOrigin = byId.get(other.provinceId);
     if (!otherOrigin) continue;
 
     // Support Hold
-    if (supportReachableIds.has(otherOrigin.id)) {
+    if (canUnitSupportInto(unit.type, origin, other.type, otherOrigin)) {
       const supHold: Order = {
         unitId: unit.id,
         type: 'support',
@@ -412,9 +969,9 @@ export function generateValidOrdersForUnit(
     const otherConvoy = other.type === 'army' ? getConvoyReachableProvinces(other, visibleUnits, map) : [];
     const seenDestIds = new Set<string>();
     for (const target of [...otherDirect, ...otherConvoy]) {
-      if (seenDestIds.has(target.id)) continue;
+      if (target.id === origin.id || seenDestIds.has(target.id)) continue;
       seenDestIds.add(target.id);
-      if (supportReachableIds.has(target.id)) {
+      if (canUnitSupportInto(unit.type, origin, other.type, target)) {
         const supMove: Order = {
           unitId: unit.id,
           type: 'support',
@@ -434,44 +991,26 @@ export function generateValidOrdersForUnit(
 
   // 5. CONVOY (if this unit is a Cruiser or Submarine in a convoy-capable province)
   if (canUnitConvoy(unit.type, origin)) {
+    const carrierIds = new Set<string>();
+    for (const u of visibleUnits) {
+      const p = byId.get(u.provinceId);
+      if (p && canUnitConvoy(u.type, p)) {
+        carrierIds.add(p.id);
+      }
+    }
+
     const visibleArmies = visibleUnits.filter((u) => u.type === 'army');
     for (const army of visibleArmies) {
       const armyOrigin = byId.get(army.provinceId);
       if (!armyOrigin) continue;
 
-      // Verify this specific carrier unit lies on a connected convoy chain from armyOrigin
-      const convoyCarriers = new Map<string, UnitState>();
-      for (const u of visibleUnits) {
-        const p = byId.get(u.provinceId);
-        if (p && canUnitConvoy(u.type, p)) {
-          convoyCarriers.set(p.id, u);
-        }
-      }
-      const visited = new Set<string>();
-      const queue: string[] = [];
-      for (const adjId of [...armyOrigin.neighbors, ...armyOrigin.tunnelsTo]) {
-        if (convoyCarriers.has(adjId)) {
-          visited.add(adjId);
-          queue.push(adjId);
-        }
-      }
-      while (queue.length > 0) {
-        const curr = queue.shift()!;
-        const currProv = byId.get(curr);
-        if (!currProv) continue;
-        for (const nextId of [...currProv.neighbors, ...currProv.tunnelsTo]) {
-          if (convoyCarriers.has(nextId) && !visited.has(nextId)) {
-            visited.add(nextId);
-            queue.push(nextId);
-          }
-        }
-      }
-
-      if (!visited.has(origin.id)) continue;
-
       const reachableByArmy = getConvoyReachableProvinces(army, visibleUnits, map);
       for (const dest of reachableByArmy) {
-        if (dest.id === armyOrigin.id) continue;
+        if (dest.id === armyOrigin.id || dest.id === origin.id) continue;
+        // Require a non-doubling-back simple convoy chain passing through this unit's province
+        if (!findSimpleConvoyPathThrough(armyOrigin.id, dest.id, origin.id, carrierIds, map)) {
+          continue;
+        }
         const convoyOrder: Order = {
           unitId: unit.id,
           type: 'convoy',
@@ -489,19 +1028,57 @@ export function generateValidOrdersForUnit(
     }
   }
 
+  // 6. PING (Ocean-only Submarines, excluding flooded caverns)
+  if (unit.type === 'submarine' && origin.layer === 'ocean') {
+    const pingOrder: Order = {
+      unitId: unit.id,
+      type: 'ping',
+      targetProvinceId: origin.id,
+      label: `${origin.code} PING`,
+    };
+    options.push({
+      key: `ping:${origin.id}`,
+      order: pingOrder,
+      category: 'ping',
+      description: `Ping sonar from ${origin.code} (reveals post-move results within 1 province & Ice Caves directly above ${origin.code})`,
+    });
+  }
+
+  // 7. BORE / FILL TUNNEL (Surface-only Cruisers to any geometrically intersecting Cave below)
+  if (unit.type === 'cruiser' && origin.layer === 'surface') {
+    const intersectingCaves = getIntersectingCavesForSurface(origin.id, map);
+    for (const cave of intersectingCaves) {
+      const hasTunnel = origin.tunnelsTo.includes(cave.id);
+      const actionVerb = hasTunnel ? 'FILL' : 'BORE';
+      const boreOrder: Order = {
+        unitId: unit.id,
+        type: 'bore',
+        targetProvinceId: cave.id,
+        label: `${origin.code} ${actionVerb} ${cave.code}`,
+      };
+      options.push({
+        key: `bore:${cave.id}`,
+        order: boreOrder,
+        category: 'bore',
+        description: hasTunnel
+          ? `Fill existing vertical tunnel between ${origin.code} and ${cave.name} (${cave.code})`
+          : `Bore vertical tunnel from ${origin.code} down to ${cave.name} (${cave.code})`,
+      });
+    }
+  }
+
   return options;
 }
 
 /**
- * Generates all legal Build / Disband / Waive options for a power during the Build Phase.
- * - Positive delta (SCs > Units): build Army, Cruiser, or Submarine on unoccupied owned Home SCs, or Waive Build.
+ * Generates all legal Build / Disband / Waive options for a power during the Build Phase (Build Anywhere rules).
+ * - Positive delta (SCs > Units): build Army, Cruiser, or Submarine on any unoccupied owned SC, or Waive Build.
  * - Negative delta (Units > SCs): disband any friendly unit currently deployed.
  */
 export function generateValidBuildOptions(
   powerId: string,
   allUnits: UnitState[],
   ownership: Record<string, string | null>,
-  homeProvinceIds: string[],
   map: EuropaMap
 ): {
   supplyCount: number;
@@ -526,10 +1103,8 @@ export function generateValidBuildOptions(
 
   if (adjustmentDelta > 0) {
     const unitTypes: UnitType[] = ['army', 'cruiser', 'submarine'];
-    const homeSet = new Set(homeProvinceIds);
     const eligibleBuildProvs = map.provinces.filter(
       (p) =>
-        homeSet.has(p.id) &&
         p.isSupplyCenter &&
         ownership[p.id] === powerId &&
         !occupiedProvIds.has(p.id)

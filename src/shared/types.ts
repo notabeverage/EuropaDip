@@ -6,10 +6,9 @@ export type TerrainType =
   | 'ice-land'
   | 'dry-cavern'
   | 'flooded-cavern'
-  | 'abyssal-ocean'
-  | 'hydrothermal-vent';
+  | 'abyssal-ocean';
 
-export type OrderType = 'hold' | 'move' | 'support' | 'convoy';
+export type OrderType = 'hold' | 'move' | 'support' | 'convoy' | 'ping' | 'bore';
 
 export type GamePhase = 'Orders' | 'Retreat' | 'Build';
 
@@ -146,6 +145,7 @@ export interface ResolvedOrderRecord {
   order: Order;
   status: OrderResolutionStatus;
   note?: string;
+  convoyPathProvinceIds?: string[];
 }
 
 export interface ResolvedRetreatRecord {
@@ -173,8 +173,12 @@ export interface TimelineSnapshotView {
   resolvedAt: string;
   preProvinces: TheatreProvinceView[];
   preUnits: UnitState[];
+  preTunnels?: TunnelLink[];
   postProvinces: TheatreProvinceView[];
   postUnits: UnitState[];
+  postTunnels?: TunnelLink[];
+  /** Province IDs where units controlled by the viewer (or any unit for GM) were spotted by another power's successful Ping. */
+  pingRevealedProvinceIds?: string[];
   visibleOrders: ResolvedOrderRecord[];
   visibleRetreats: ResolvedRetreatRecord[];
   visibleBuilds: ResolvedBuildRecord[];
@@ -198,6 +202,7 @@ export interface PowerSubmissionSummary {
   consecutiveNmrCount: number;
   inCivilDisorder: boolean;
   isEliminated: boolean;
+  drawVoted: boolean;
 }
 
 export interface TheatreProvinceView {
@@ -224,7 +229,8 @@ export interface TheatreViewState {
   units: UnitState[];
   dislodgedUnits: DislodgedUnitState[];
   contestedProvinceIds: string[];
-  homeProvinceIds: string[];
+  /** Province IDs where units controlled by the viewer (or any unit for GM) were spotted by another power's successful Ping. */
+  pingRevealedProvinceIds: string[];
   adjustmentDelta: number;
   friendlyOrders: Record<string, Order>;
   friendlyRetreatOrders: Record<string, RetreatOrder>;
@@ -233,6 +239,17 @@ export interface TheatreViewState {
   friendlyNmrCount: number;
   friendlyConsecutiveNmrCount: number;
   friendlyInCivilDisorder: boolean;
+  friendlyDrawVoted: boolean;
+  ordersDeadlineHours: number;
+  retreatBuildDeadlineHours: number;
+  phaseDeadlineAt: string | null;
+  inGracePeriod: boolean;
+  paused: boolean;
+  pauseReason: string | null;
+  winnerPowerId: string | null;
+  drawConcluded: boolean;
+  drawVotedPowerIds: string[];
+  survivingPowerIds: string[];
   validOrdersByUnit: Record<string, ValidOrderOption[]>;
   validRetreatOrdersByUnit: Record<string, ValidRetreatOption[]>;
   validBuildOptions: ValidBuildOption[];

@@ -400,12 +400,279 @@ function pickEvenlySpacedProvinces(
   return chosen;
 }
 
+function pointInConvexPoly2D(
+  px: number,
+  py: number,
+  poly: Array<{ x: number; y: number }>
+): boolean {
+  if (poly.length < 3) return false;
+  let pos = false;
+  let neg = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const crossVal = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+    if (crossVal > 1e-6) pos = true;
+    else if (crossVal < -1e-6) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+}
+
+function segmentsIntersect2D(
+  a1: { x: number; y: number },
+  a2: { x: number; y: number },
+  b1: { x: number; y: number },
+  b2: { x: number; y: number }
+): boolean {
+  const ccw = (p1: { x: number; y: number }, p2: { x: number; y: number }, p3: { x: number; y: number }) =>
+    (p3.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p3.x - p1.x);
+  const d1 = ccw(b1, b2, a1);
+  const d2 = ccw(b1, b2, a2);
+  const d3 = ccw(a1, a2, b1);
+  const d4 = ccw(a1, a2, b2);
+  if (((d1 > 1e-7 && d2 < -1e-7) || (d1 < -1e-7 && d2 > 1e-7)) &&
+      ((d3 > 1e-7 && d4 < -1e-7) || (d3 < -1e-7 && d4 > 1e-7))) {
+    return true;
+  }
+  return false;
+}
+
+function projectToPlane2D(
+  verts: Vec3Tuple[],
+  origin: Vec3Tuple,
+  u: Vec3Tuple,
+  v: Vec3Tuple
+): Array<{ x: number; y: number }> {
+  return verts.map((p) => {
+    const denom = Math.max(0.2, dot(p, origin));
+    return {
+      x: dot(p, u) / denom,
+      y: dot(p, v) / denom,
+    };
+  });
+}
+
+/**
+ * Tests whether two spherical Voronoi cells from different layers geometrically overlap
+ * radially (along unit-sphere rays from Europa's center).
+ */
+export function doSphericalCellsOverlap(provA: ProvinceDef, provB: ProvinceDef): boolean {
+  if (dot(provA.centroid, provB.centroid) < 0.35) return false;
+  const mid = normalize({
+    x: provA.centroid.x + provB.centroid.x,
+    y: provA.centroid.y + provB.centroid.y,
+    z: provA.centroid.z + provB.centroid.z,
+  });
+  const { u, v } = tangentBasis(mid);
+  const polyA = projectToPlane2D(provA.polygon, mid, u, v);
+  const polyB = projectToPlane2D(provB.polygon, mid, u, v);
+
+  for (const pt of polyA) {
+    if (pointInConvexPoly2D(pt.x, pt.y, polyB)) return true;
+  }
+  for (const pt of polyB) {
+    if (pointInConvexPoly2D(pt.x, pt.y, polyA)) return true;
+  }
+  for (let i = 0; i < polyA.length; i++) {
+    const a1 = polyA[i];
+    const a2 = polyA[(i + 1) % polyA.length];
+    for (let j = 0; j < polyB.length; j++) {
+      const b1 = polyB[j];
+      const b2 = polyB[(j + 1) % polyB.length];
+      if (segmentsIntersect2D(a1, a2, b1, b2)) return true;
+    }
+  }
+  return false;
+}
+
+function signedArea2D(poly: Array<{ x: number; y: number }>): number {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area * 0.5;
+}
+
+function clipConvexPolygon2D(
+  subjectPoly: Array<{ x: number; y: number }>,
+  clipPoly: Array<{ x: number; y: number }>
+): Array<{ x: number; y: number }> {
+  if (subjectPoly.length < 3 || clipPoly.length < 3) return [];
+  const ccwSubject = signedArea2D(subjectPoly) >= 0 ? subjectPoly : [...subjectPoly].reverse();
+  const ccwClip = signedArea2D(clipPoly) >= 0 ? clipPoly : [...clipPoly].reverse();
+  let output = [...ccwSubject];
+
+  for (let i = 0; i < ccwClip.length; i++) {
+    if (output.length === 0) break;
+    const edgeA = ccwClip[i];
+    const edgeB = ccwClip[(i + 1) % ccwClip.length];
+    const input = output;
+    output = [];
+
+    const isInside = (p: { x: number; y: number }) =>
+      (edgeB.x - edgeA.x) * (p.y - edgeA.y) - (edgeB.y - edgeA.y) * (p.x - edgeA.x) >= -1e-9;
+
+    const intersect = (p1: { x: number; y: number }, p2: { x: number; y: number }) => {
+      const dx1 = p2.x - p1.x;
+      const dy1 = p2.y - p1.y;
+      const dx2 = edgeB.x - edgeA.x;
+      const dy2 = edgeB.y - edgeA.y;
+      const denom = dx1 * dy2 - dy1 * dx2;
+      if (Math.abs(denom) < 1e-12) return p1;
+      const t = ((edgeA.x - p1.x) * dy2 - (edgeA.y - p1.y) * dx2) / denom;
+      return { x: p1.x + t * dx1, y: p1.y + t * dy1 };
+    };
+
+    for (let j = 0; j < input.length; j++) {
+      const curr = input[j];
+      const prev = input[(j + input.length - 1) % input.length];
+      const currIn = isInside(curr);
+      const prevIn = isInside(prev);
+      if (currIn) {
+        if (!prevIn) output.push(intersect(prev, curr));
+        output.push(curr);
+      } else if (prevIn) {
+        output.push(intersect(prev, curr));
+      }
+    }
+  }
+
+  return output;
+}
+
+/**
+ * Computes a clean vertical radial anchor direction through the exact area centroid
+ * of the overlapping region of two intersecting spherical provinces.
+ */
+export function computeOverlapAnchorDirection(provA: ProvinceDef, provB: ProvinceDef): Vec3Tuple {
+  const sum = {
+    x: provA.centroid.x + provB.centroid.x,
+    y: provA.centroid.y + provB.centroid.y,
+    z: provA.centroid.z + provB.centroid.z,
+  };
+  const mid =
+    sum.x * sum.x + sum.y * sum.y + sum.z * sum.z > 1e-6
+      ? normalize(sum)
+      : normalize(provA.centroid);
+  const { u, v } = tangentBasis(mid);
+  const polyA = projectToPlane2D(provA.polygon, mid, u, v);
+  const polyB = projectToPlane2D(provB.polygon, mid, u, v);
+  const interPoly = clipConvexPolygon2D(polyA, polyB);
+
+  if (interPoly.length >= 3) {
+    let twiceArea = 0;
+    let cxSum = 0;
+    let cySum = 0;
+    for (let i = 0; i < interPoly.length; i++) {
+      const p0 = interPoly[i];
+      const p1 = interPoly[(i + 1) % interPoly.length];
+      const cross = p0.x * p1.y - p1.x * p0.y;
+      twiceArea += cross;
+      cxSum += (p0.x + p1.x) * cross;
+      cySum += (p0.y + p1.y) * cross;
+    }
+    let avgX: number;
+    let avgY: number;
+    if (Math.abs(twiceArea) > 1e-9) {
+      avgX = cxSum / (3 * twiceArea);
+      avgY = cySum / (3 * twiceArea);
+    } else {
+      avgX = interPoly.reduce((acc, p) => acc + p.x, 0) / interPoly.length;
+      avgY = interPoly.reduce((acc, p) => acc + p.y, 0) / interPoly.length;
+    }
+    return normalize({
+      x: mid.x + avgX * u.x + avgY * v.x,
+      y: mid.y + avgX * u.y + avgY * v.y,
+      z: mid.z + avgX * u.z + avgY * v.z,
+    });
+  }
+
+  if (interPoly.length > 0) {
+    const avgX = interPoly.reduce((acc, p) => acc + p.x, 0) / interPoly.length;
+    const avgY = interPoly.reduce((acc, p) => acc + p.y, 0) / interPoly.length;
+    return normalize({
+      x: mid.x + avgX * u.x + avgY * v.x,
+      y: mid.y + avgX * u.y + avgY * v.y,
+      z: mid.z + avgX * u.z + avgY * v.z,
+    });
+  }
+
+  return mid;
+}
+
+const overlapSurfaceToCavesCache = new Map<string, string[]>();
+const overlapOceanToCavesCache = new Map<string, string[]>();
+
+export function getIntersectingCavesForSurface(surfaceProvId: string, map: EuropaMap): ProvinceDef[] {
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  let cachedIds = overlapSurfaceToCavesCache.get(surfaceProvId);
+  if (!cachedIds) {
+    const sProv = byId.get(surfaceProvId);
+    if (!sProv || sProv.layer !== 'surface') return [];
+    cachedIds = map.provinces
+      .filter((c) => c.layer === 'caves' && doSphericalCellsOverlap(sProv, c))
+      .map((c) => c.id);
+    overlapSurfaceToCavesCache.set(surfaceProvId, cachedIds);
+  }
+  return cachedIds.map((id) => byId.get(id)).filter((p): p is ProvinceDef => Boolean(p));
+}
+
+export function getIntersectingCavesForOcean(oceanProvId: string, map: EuropaMap): ProvinceDef[] {
+  const byId = new Map(map.provinces.map((p) => [p.id, p]));
+  let cachedIds = overlapOceanToCavesCache.get(oceanProvId);
+  if (!cachedIds) {
+    const oProv = byId.get(oceanProvId);
+    if (!oProv || oProv.layer !== 'ocean') return [];
+    cachedIds = map.provinces
+      .filter((c) => c.layer === 'caves' && doSphericalCellsOverlap(oProv, c))
+      .map((c) => c.id);
+    overlapOceanToCavesCache.set(oceanProvId, cachedIds);
+  }
+  return cachedIds.map((id) => byId.get(id)).filter((p): p is ProvinceDef => Boolean(p));
+}
+
+/**
+ * Reconstructs an EuropaMap instance whose province `tunnelsTo` arrays match the supplied
+ * dynamic tunnel link list (used by rooms that bore or fill Surface<->Cave tunnels).
+ */
+export function buildRoomMap(tunnels: TunnelLink[]): EuropaMap {
+  const base = getEuropaDemoMap();
+  const baseById = new Map(base.provinces.map((p) => [p.id, p]));
+  const tunnelsByProv = new Map<string, Set<string>>();
+  for (const t of tunnels) {
+    if (!tunnelsByProv.has(t.fromProvinceId)) tunnelsByProv.set(t.fromProvinceId, new Set());
+    if (!tunnelsByProv.has(t.toProvinceId)) tunnelsByProv.set(t.toProvinceId, new Set());
+    tunnelsByProv.get(t.fromProvinceId)!.add(t.toProvinceId);
+    tunnelsByProv.get(t.toProvinceId)!.add(t.fromProvinceId);
+  }
+  return {
+    ...base,
+    provinces: base.provinces.map((p) => ({
+      ...p,
+      tunnelsTo: Array.from(tunnelsByProv.get(p.id) ?? []),
+    })),
+    tunnels: tunnels.map((t) => {
+      const pFrom = baseById.get(t.fromProvinceId);
+      const pTo = baseById.get(t.toProvinceId);
+      const anchorDirection =
+        pFrom && pTo ? computeOverlapAnchorDirection(pFrom, pTo) : { ...t.anchorDirection };
+      return {
+        ...t,
+        anchorDirection,
+      };
+    }),
+  };
+}
+
 let cachedMap: EuropaMap | null = null;
 
 export function getEuropaDemoMap(): EuropaMap {
   if (cachedMap) return cachedMap;
 
-  // Surface: 56 ice-land provinces (14 evenly distributed supply centers)
+  // Surface: 56 ice-land provinces (21 evenly distributed supply centers)
   const surfaceBuilt = buildLayerProvinces(
     'surface',
     SURFACE_NAMES,
@@ -414,11 +681,11 @@ export function getEuropaDemoMap(): EuropaMap {
     () => false
   );
   const surfaceProvinces = surfaceBuilt.provinces;
-  for (const scProv of pickEvenlySpacedProvinces(surfaceProvinces, 14, 12)) {
+  for (const scProv of pickEvenlySpacedProvinces(surfaceProvinces, 21, 12)) {
     scProv.isSupplyCenter = true;
   }
 
-  // Ice Caves: 60 caverns (26 evenly distributed supply centers — majority of map SCs)
+  // Ice Caves: 60 caverns (39 supply centers: all 12 flooded caverns + 27 evenly distributed dry caverns)
   const cavesBuilt = buildLayerProvinces(
     'caves',
     CAVES_NAMES,
@@ -427,16 +694,13 @@ export function getEuropaDemoMap(): EuropaMap {
     () => false
   );
   const cavesProvinces = cavesBuilt.provinces;
-  for (const scProv of pickEvenlySpacedProvinces(cavesProvinces, 26, 7)) {
-    scProv.isSupplyCenter = true;
-  }
 
-  // Subsurface Ocean: 20 pelagic/hydrothermal provinces (0 supply centers)
+  // Subsurface Ocean: 20 abyssal ocean provinces (0 supply centers; hydrothermal vents removed)
   const oceanBuilt = buildLayerProvinces(
     'ocean',
     OCEAN_NAMES,
     9001,
-    (idx) => (idx % 3 === 0 ? 'hydrothermal-vent' : 'abyssal-ocean'),
+    () => 'abyssal-ocean',
     () => false
   );
   const oceanProvinces = oceanBuilt.provinces;
@@ -452,11 +716,12 @@ export function getEuropaDemoMap(): EuropaMap {
 
   for (const sProv of surfaceTunnelAnchors) {
     if (tunnels.length >= 14) break;
-    const anchor = surfaceBuilt.seedsById.get(sProv.id) ?? sProv.centroid;
-    const cProv = findContainingVoronoiProvince(anchor, cavesProvinces, cavesBuilt.seedsById);
+    const probe = surfaceBuilt.seedsById.get(sProv.id) ?? sProv.centroid;
+    const cProv = findContainingVoronoiProvince(probe, cavesProvinces, cavesBuilt.seedsById);
     if (usedCaveIds.has(cProv.id)) continue;
     usedCaveIds.add(cProv.id);
 
+    const anchor = computeOverlapAnchorDirection(sProv, cProv);
     sProv.tunnelsTo.push(cProv.id);
     cProv.tunnelsTo.push(sProv.id);
 
@@ -471,14 +736,17 @@ export function getEuropaDemoMap(): EuropaMap {
     });
   }
 
-  // Connect 12 evenly dispersed strictly vertical Ice Caves <-> Subsurface Ocean tunnels
+  // Connect 12 evenly dispersed strictly vertical Ice Caves <-> Subsurface Ocean tunnels;
+  // every flooded cavern is also a Supply Center.
   const caveOceanCandidates = cavesProvinces.filter((c) => !usedCaveIds.has(c.id));
   const caveTunnelAnchors = pickEvenlySpacedProvinces(caveOceanCandidates, 12, 11);
 
   for (const cProv of caveTunnelAnchors) {
     cProv.terrain = 'flooded-cavern';
-    const anchor = cavesBuilt.seedsById.get(cProv.id) ?? cProv.centroid;
-    const oProv = findContainingVoronoiProvince(anchor, oceanProvinces, oceanBuilt.seedsById);
+    cProv.isSupplyCenter = true;
+    const probe = cavesBuilt.seedsById.get(cProv.id) ?? cProv.centroid;
+    const oProv = findContainingVoronoiProvince(probe, oceanProvinces, oceanBuilt.seedsById);
+    const anchor = computeOverlapAnchorDirection(cProv, oProv);
 
     cProv.tunnelsTo.push(oProv.id);
     oProv.tunnelsTo.push(cProv.id);
@@ -492,6 +760,12 @@ export function getEuropaDemoMap(): EuropaMap {
       anchorDirection: anchor,
       label: `${cProv.code} ↕ ${oProv.code}`,
     });
+  }
+
+  // Pick 27 evenly spaced dry-caverns as Supply Centers (12 flooded + 27 dry = 39 Cave SCs; 60 total SCs)
+  const dryCaveCandidates = cavesProvinces.filter((c) => c.terrain === 'dry-cavern');
+  for (const scProv of pickEvenlySpacedProvinces(dryCaveCandidates, 27, 7)) {
+    scProv.isSupplyCenter = true;
   }
 
   for (const prov of allById.values()) {

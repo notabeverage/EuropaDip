@@ -17,8 +17,14 @@ import type {
   TheatreViewState,
   Vec3Tuple,
 } from '../shared/types.ts';
+import { computeOverlapAnchorDirection } from '../shared/europaMap.ts';
 import { clampPolarDir } from '../shared/mapProjections.ts';
-import { findAnyConvoyPath, findFriendlyConvoyPath } from '../shared/rules.ts';
+import {
+  findAnyConvoyPath,
+  findLivePreviewConvoyPath,
+  findLivePreviewConvoyPathForRoute,
+  orderVisibleConvoyWaypoints,
+} from '../shared/rules.ts';
 import { createUnitModelGroup } from '../three/unitModels.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -51,6 +57,8 @@ interface EuropaGlobeProps {
   highlightedTargetIds: Set<string>;
   previewOrder: Order | null;
   hideLiveOrders?: boolean;
+  showPingAlerts?: boolean;
+  pingRevealedProvinceIds?: string[];
   historicalOrders?: ResolvedOrderRecord[];
   historicalRetreats?: ResolvedRetreatRecord[];
   cameraResetTrigger: number;
@@ -69,7 +77,6 @@ const TERRAIN_COLORS: Record<TerrainType, string> = {
   'dry-cavern': '#131C28',
   'flooded-cavern': '#0B2B3A',
   'abyssal-ocean': '#061322',
-  'hydrothermal-vent': '#0A2C28',
 };
 
 const LAYER_RANK: Record<LayerId, number> = {
@@ -307,6 +314,44 @@ function createProvinceLabelSprite(code: string): THREE.Sprite {
   return sprite;
 }
 
+function createPingAlertSprite(): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.beginPath();
+  ctx.arc(48, 48, 34, 0, Math.PI * 2);
+  ctx.fillStyle = '#DC2626';
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#05070B';
+  ctx.stroke();
+
+  ctx.font = '900 54px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('!', 48, 50);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    opacity: 0.98,
+    depthTest: true,
+    depthWrite: false,
+  });
+
+  const sprite = new THREE.Sprite(mat);
+  sprite.name = 'ping-alert-badge';
+  sprite.center.set(0.5, 0.0);
+  sprite.scale.set(0.18, 0.18, 1);
+  return sprite;
+}
+
 export function EuropaGlobe({
   viewState,
   layerMode,
@@ -321,6 +366,8 @@ export function EuropaGlobe({
   highlightedTargetIds,
   previewOrder,
   hideLiveOrders = false,
+  showPingAlerts = true,
+  pingRevealedProvinceIds,
   historicalOrders,
   historicalRetreats,
   cameraResetTrigger,
@@ -361,6 +408,8 @@ export function EuropaGlobe({
     highlightedTargetIds,
     previewOrder,
     hideLiveOrders,
+    showPingAlerts,
+    pingRevealedProvinceIds,
     historicalOrders,
     historicalRetreats,
     inset,
@@ -379,6 +428,8 @@ export function EuropaGlobe({
     highlightedTargetIds,
     previewOrder,
     hideLiveOrders,
+    showPingAlerts,
+    pingRevealedProvinceIds,
     historicalOrders,
     historicalRetreats,
     inset,
@@ -605,8 +656,8 @@ export function EuropaGlobe({
       provinceEntries.set(prov.id, { province: prov, mesh, border, scMarker, labelSprite });
     }
 
-    // Build Strictly Vertical (Radial) Tunnel Shafts along anchorDirection
-    const tunnelEntries: Array<{
+    // Build Strictly Vertical (Radial) Tunnel Shafts dynamically when tunnels change (Bore/Fill)
+    let tunnelEntries: Array<{
       fromLayer: LayerId;
       toLayer: LayerId;
       fromId: string;
@@ -615,72 +666,86 @@ export function EuropaGlobe({
       tubeMat: THREE.MeshStandardMaterial;
       collarMat: THREE.MeshBasicMaterial;
     }> = [];
+    let lastTunnelsFingerprint = '';
 
-    for (const tun of map.tunnels) {
-      const fromShell = map.layerShells[tun.fromLayer];
-      const toShell = map.layerShells[tun.toLayer];
-      const upperOuter = Math.max(fromShell.outer, toShell.outer);
-      const lowerMid =
-        Math.min(fromShell.inner, toShell.inner) * 0.35 +
-        Math.min(fromShell.outer, toShell.outer) * 0.65;
+    function rebuildTunnels(mapToRender: typeof map) {
+      const fp = mapToRender.tunnels.map((t) => t.id).join('|');
+      if (fp === lastTunnelsFingerprint && tunnelEntries.length === mapToRender.tunnels.length) {
+        return;
+      }
+      lastTunnelsFingerprint = fp;
+      disposeObjectSubtree(tunnelsGroup);
+      tunnelsGroup.clear();
+      tunnelEntries = [];
 
-      const dir = new THREE.Vector3(
-        tun.anchorDirection.x,
-        tun.anchorDirection.y,
-        tun.anchorDirection.z
-      ).normalize();
+      for (const tun of mapToRender.tunnels) {
+        const fromShell = mapToRender.layerShells[tun.fromLayer];
+        const toShell = mapToRender.layerShells[tun.toLayer];
+        const upperOuter = Math.max(fromShell.outer, toShell.outer);
+        const lowerMid =
+          Math.min(fromShell.inner, toShell.inner) * 0.35 +
+          Math.min(fromShell.outer, toShell.outer) * 0.65;
 
-      const pBottom = dir.clone().multiplyScalar(lowerMid);
-      const pTop = dir.clone().multiplyScalar(upperOuter + 0.04);
+        const dir = new THREE.Vector3(
+          tun.anchorDirection.x,
+          tun.anchorDirection.y,
+          tun.anchorDirection.z
+        ).normalize();
 
-      const isUpper = tun.fromLayer === 'surface' || tun.toLayer === 'surface';
-      const shaftColor = isUpper ? 0xf59e0b : 0x06b6d4;
-      const shaftEmissive = isUpper ? 0xb45309 : 0x0e7490;
+        const pBottom = dir.clone().multiplyScalar(lowerMid);
+        const pTop = dir.clone().multiplyScalar(upperOuter + 0.04);
 
-      const shaftGroup = new THREE.Group();
-      const curve = new THREE.LineCurve3(pBottom, pTop);
-      const tubeGeom = new THREE.TubeGeometry(curve, 2, 0.022, 8, false);
-      const tubeMat = new THREE.MeshStandardMaterial({
-        color: shaftColor,
-        emissive: shaftEmissive,
-        emissiveIntensity: 0.85,
-        transparent: true,
-        opacity: 0.94,
-        roughness: 0.2,
-        metalness: 0.5,
-      });
-      const tubeMesh = new THREE.Mesh(tubeGeom, tubeMat);
-      shaftGroup.add(tubeMesh);
+        const isUpper = tun.fromLayer === 'surface' || tun.toLayer === 'surface';
+        const shaftColor = isUpper ? 0xf59e0b : 0x06b6d4;
+        const shaftEmissive = isUpper ? 0xb45309 : 0x0e7490;
 
-      const collarGeom = new THREE.TorusGeometry(0.055, 0.011, 6, 18);
-      const collarMat = new THREE.MeshBasicMaterial({
-        color: shaftColor,
-        transparent: true,
-        opacity: 0.96,
-      });
+        const shaftGroup = new THREE.Group();
+        const curve = new THREE.LineCurve3(pBottom, pTop);
+        const tubeGeom = new THREE.TubeGeometry(curve, 2, 0.022, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: shaftColor,
+          emissive: shaftEmissive,
+          emissiveIntensity: 0.85,
+          transparent: true,
+          opacity: 0.94,
+          roughness: 0.2,
+          metalness: 0.5,
+        });
+        const tubeMesh = new THREE.Mesh(tubeGeom, tubeMat);
+        shaftGroup.add(tubeMesh);
 
-      const topCollar = new THREE.Mesh(collarGeom, collarMat);
-      topCollar.position.copy(dir).multiplyScalar(upperOuter + 0.018);
-      topCollar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        const collarGeom = new THREE.TorusGeometry(0.055, 0.011, 6, 18);
+        const collarMat = new THREE.MeshBasicMaterial({
+          color: shaftColor,
+          transparent: true,
+          opacity: 0.96,
+        });
 
-      const lowerOuter = Math.min(fromShell.outer, toShell.outer);
-      const lowCollar = new THREE.Mesh(collarGeom, collarMat);
-      lowCollar.position.copy(dir).multiplyScalar(lowerOuter + 0.018);
-      lowCollar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        const topCollar = new THREE.Mesh(collarGeom, collarMat);
+        topCollar.position.copy(dir).multiplyScalar(upperOuter + 0.018);
+        topCollar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
 
-      shaftGroup.add(topCollar, lowCollar);
-      tunnelsGroup.add(shaftGroup);
+        const lowerOuter = Math.min(fromShell.outer, toShell.outer);
+        const lowCollar = new THREE.Mesh(collarGeom, collarMat);
+        lowCollar.position.copy(dir).multiplyScalar(lowerOuter + 0.018);
+        lowCollar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
 
-      tunnelEntries.push({
-        fromLayer: tun.fromLayer,
-        toLayer: tun.toLayer,
-        fromId: tun.fromProvinceId,
-        toId: tun.toProvinceId,
-        group: shaftGroup,
-        tubeMat,
-        collarMat,
-      });
+        shaftGroup.add(topCollar, lowCollar);
+        tunnelsGroup.add(shaftGroup);
+
+        tunnelEntries.push({
+          fromLayer: tun.fromLayer,
+          toLayer: tun.toLayer,
+          fromId: tun.fromProvinceId,
+          toId: tun.toProvinceId,
+          group: shaftGroup,
+          tubeMat,
+          collarMat,
+        });
+      }
     }
+
+    rebuildTunnels(map);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
@@ -1174,11 +1239,17 @@ for (int i = 0; i < 3; i++) {
         selectedProvinceId: selProv,
         supportSourceProvinceId: supSrc,
         highlightedTargetIds: targets,
-        previewOrder: ghostOrder,
+        showPingAlerts: showPingAlertsFlag,
+        pingRevealedProvinceIds: pingIdsProp,
       } = stateRef.current;
+
+      rebuildTunnels(vs.map);
 
       const powerById = new Map<string, PowerDef>(vs.powers.map((p) => [p.id, p]));
       const provViewById = new Map(vs.provinces.map((pv) => [pv.province.id, pv]));
+      const activePingSet = new Set<string>(
+        showPingAlertsFlag !== false ? pingIdsProp ?? vs.pingRevealedProvinceIds ?? [] : []
+      );
 
       const adjacentToSelected = new Set<string>();
       if (selProv) {
@@ -1331,6 +1402,12 @@ for (int i = 0; i < 3; i++) {
           model.add(ring);
         }
 
+        if (activePingSet.has(pv.province.id)) {
+          const pingBadge = createPingAlertSprite();
+          pingBadge.position.set(0, 0.21, 0);
+          model.add(pingBadge);
+        }
+
         unitsGroup.add(model);
       }
 
@@ -1369,6 +1446,12 @@ for (int i = 0; i < 3; i++) {
         dislodgedRing.position.y = 0.016;
         model.add(dislodgedRing);
 
+        if (activePingSet.has(pv.province.id)) {
+          const pingBadge = createPingAlertSprite();
+          pingBadge.position.set(0, 0.21, 0);
+          model.add(pingBadge);
+        }
+
         unitsGroup.add(model);
       }
 
@@ -1396,15 +1479,22 @@ for (int i = 0; i < 3; i++) {
         historicalRetreats: histRetreats,
       } = stateRef.current;
 
-      const cameraDirHex = camera.position.clone().normalize().toArray().join(',');
       const ordersFingerprint = JSON.stringify({
         phase: vs.phase,
         layerMode: lm,
+        tunnels: vs.map.tunnels.map((t) => t.id),
         selProv,
         supSrc,
         convoyArmyProv,
         hideOrdersFlag,
-        histOrders: histOrders?.map((r) => [r.order.unitId, r.order.type, r.order.targetProvinceId, r.status]),
+        histOrders: histOrders?.map((r) => [
+          r.order.unitId,
+          r.order.type,
+          r.order.targetProvinceId,
+          r.order.auxiliaryProvinceId,
+          r.status,
+          r.convoyPathProvinceIds,
+        ]),
         friendlyOrders: vs.friendlyOrders,
         allOrders: vs.allOrdersByPower,
         friendlyRetreats: vs.friendlyRetreatOrders,
@@ -1440,11 +1530,13 @@ for (int i = 0; i < 3; i++) {
         order: Order;
         isGhost: boolean;
         status?: OrderResolutionStatus;
+        convoyPathProvinceIds?: string[];
       };
       const ordersToRender: RenderOrderEntry[] = [];
 
+      const isHistoricalOrdersMode = Boolean(histOrders && histOrders.length > 0);
       const allVisibleOrders: Order[] = [];
-      if (histOrders && histOrders.length > 0) {
+      if (isHistoricalOrdersMode && histOrders) {
         for (const rec of histOrders) {
           allVisibleOrders.push(rec.order);
         }
@@ -1463,12 +1555,13 @@ for (int i = 0; i < 3; i++) {
       }
 
       if (!ghostOnly) {
-        if (histOrders && histOrders.length > 0) {
+        if (isHistoricalOrdersMode && histOrders) {
           for (const rec of histOrders) {
             ordersToRender.push({
               order: rec.order,
               isGhost: false,
               status: rec.status,
+              convoyPathProvinceIds: rec.convoyPathProvinceIds,
             });
           }
         } else if (!histRetreats) {
@@ -1653,7 +1746,7 @@ for (int i = 0; i < 3; i++) {
         return preferred;
       };
 
-      for (const { order, isGhost, status } of ordersToRender) {
+      for (const { order, isGhost, status, convoyPathProvinceIds } of ordersToRender) {
         const unit = unitById.get(order.unitId);
         if (!unit) continue;
         const originPv = provViewById.get(unit.provinceId);
@@ -1663,7 +1756,7 @@ for (int i = 0; i < 3; i++) {
         const outlineHex = outlineColorForStatus(status);
         const pStart = pointAtShellHeight(originPv, 0.08);
 
-        if (order.type === 'hold' || order.type === 'convoy') {
+        if (order.type === 'hold' || order.type === 'convoy' || order.type === 'ping') {
           if (lm !== 'all' && originPv.province.layer !== lm) continue;
           const norm = new THREE.Vector3(
             originPv.province.centroid.x,
@@ -1671,28 +1764,38 @@ for (int i = 0; i < 3; i++) {
             originPv.province.centroid.z
           ).normalize();
 
-          const isConvoy = order.type === 'convoy';
-          const coreGeom = isConvoy
-            ? createTriangleRingGeometry(0.215, 0.018)
-            : new THREE.TorusGeometry(0.165, 0.018, 8, 16);
-          const outlineGeom = isConvoy
-            ? createTriangleRingGeometry(0.215, 0.033)
-            : new THREE.TorusGeometry(0.165, 0.033, 8, 16);
-
           const mat4 = new THREE.Matrix4();
-          // Both shapes are built in the XY plane, so local +Z is the surface normal and
-          // local +Y (the triangle's apex) points north along the surface.
           const east = new THREE.Vector3().crossVectors(_upVec, norm);
           if (east.lengthSq() < 1e-6) east.set(1, 0, 0);
           east.normalize();
           const north = new THREE.Vector3().crossVectors(norm, east);
           mat4.makeBasis(east, north, norm).setPosition(pStart);
 
-          coreGeom.applyMatrix4(mat4);
-          outlineGeom.applyMatrix4(mat4);
+          if (order.type === 'ping') {
+            const pingOutline = status && status !== 'succeeded' ? '#F87171' : '#22D3EE';
+            for (const ringR of [0.185, 0.275]) {
+              const coreRing = new THREE.TorusGeometry(ringR, 0.015, 8, 28);
+              const outlineRing = new THREE.TorusGeometry(ringR, 0.028, 8, 28);
+              coreRing.applyMatrix4(mat4);
+              outlineRing.applyMatrix4(mat4);
+              addGeo(coreRing, pingOutline, false);
+              addGeo(outlineRing, pingOutline, true);
+            }
+          } else {
+            const isConvoy = order.type === 'convoy';
+            const coreGeom = isConvoy
+              ? createTriangleRingGeometry(0.215, 0.018)
+              : new THREE.TorusGeometry(0.165, 0.018, 8, 16);
+            const outlineGeom = isConvoy
+              ? createTriangleRingGeometry(0.215, 0.033)
+              : new THREE.TorusGeometry(0.165, 0.033, 8, 16);
 
-          addGeo(coreGeom, outlineHex, false);
-          addGeo(outlineGeom, outlineHex, true);
+            coreGeom.applyMatrix4(mat4);
+            outlineGeom.applyMatrix4(mat4);
+
+            addGeo(coreGeom, outlineHex, false);
+            addGeo(outlineGeom, outlineHex, true);
+          }
           continue;
         }
 
@@ -1705,6 +1808,45 @@ for (int i = 0; i < 3; i++) {
         }
 
         const pTarget = pointAtShellHeight(targetPv, 0.08);
+
+        if (order.type === 'bore') {
+          const existingTunnel = vs.map.tunnels.find(
+            (t) =>
+              (t.fromProvinceId === originPv.province.id && t.toProvinceId === targetPv.province.id) ||
+              (t.toProvinceId === originPv.province.id && t.fromProvinceId === targetPv.province.id)
+          );
+          const boreOutline =
+            status && status !== 'succeeded' ? '#F87171' : existingTunnel ? '#FB7185' : '#F59E0B';
+          const boreAnchor =
+            existingTunnel?.anchorDirection ??
+            computeOverlapAnchorDirection(originPv.province, targetPv.province);
+          const tNorm = new THREE.Vector3(boreAnchor.x, boreAnchor.y, boreAnchor.z).normalize();
+          const pBoreTop = tNorm
+            .clone()
+            .multiplyScalar(vs.map.layerShells[originPv.province.layer].outer + 0.08);
+          const pBoreBottom = tNorm
+            .clone()
+            .multiplyScalar(vs.map.layerShells[targetPv.province.layer].outer + 0.08);
+          const shaftPts: THREE.Vector3[] = [];
+          for (let i = 0; i <= 14; i++) {
+            shaftPts.push(pBoreTop.clone().lerp(pBoreBottom, i / 14));
+          }
+          renderDashedOutlinedArc(shaftPts, pBoreBottom, isGhost, 0.08, boreOutline);
+
+          const collarMat4 = new THREE.Matrix4();
+          const tEast = new THREE.Vector3().crossVectors(_upVec, tNorm);
+          if (tEast.lengthSq() < 1e-6) tEast.set(1, 0, 0);
+          tEast.normalize();
+          const tNorth = new THREE.Vector3().crossVectors(tNorm, tEast);
+          collarMat4.makeBasis(tEast, tNorth, tNorm).setPosition(pBoreBottom);
+          const cCore = new THREE.TorusGeometry(0.13, 0.015, 8, 22);
+          const cOut = new THREE.TorusGeometry(0.13, 0.028, 8, 22);
+          cCore.applyMatrix4(collarMat4);
+          cOut.applyMatrix4(collarMat4);
+          addGeo(cCore, boreOutline, false);
+          addGeo(cOut, boreOutline, true);
+          continue;
+        }
 
         if (order.type === 'support' && order.auxiliaryProvinceId) {
           const supPv = provViewById.get(order.auxiliaryProvinceId);
@@ -1775,19 +1917,49 @@ for (int i = 0; i < 3; i++) {
           }
         }
 
-        // Dynamic multi-hop Bezier routing through friendly convoying carriers when viaConvoy is enabled
+        // Dynamic multi-hop Bezier routing:
+        // - Historical mode: trace strictly through FoW-filtered adjudicated convoy carriers
+        // - Live / preview mode: trace through friendly convoying units (even on mixed-power bridges)
         if (order.type === 'move' && order.viaConvoy) {
-          const preferredCarriers = activeConvoyCarrierIdsFor(
-            originPv.province.id,
-            targetPv.province.id
-          );
-          const carrierProvs = findFriendlyConvoyPath(
-            unit,
-            targetPv.province.id,
-            vs.units,
-            vs.map,
-            preferredCarriers
-          );
+          let carrierProvs: ProvinceDef[] | null = null;
+          if (isHistoricalOrdersMode) {
+            if (convoyPathProvinceIds !== undefined) {
+              carrierProvs = convoyPathProvinceIds
+                .map((id) => provViewById.get(id)?.province)
+                .filter((p): p is ProvinceDef => Boolean(p));
+            } else {
+              const visibleCarriers = Array.from(
+                activeConvoyCarrierIdsFor(originPv.province.id, targetPv.province.id)
+              );
+              carrierProvs = orderVisibleConvoyWaypoints(
+                originPv.province.id,
+                targetPv.province.id,
+                visibleCarriers,
+                vs.map
+              );
+            }
+          } else {
+            const preferredCarriers = activeConvoyCarrierIdsFor(
+              originPv.province.id,
+              targetPv.province.id
+            );
+            carrierProvs =
+              vs.role === 'gm'
+                ? findAnyConvoyPath(
+                    originPv.province.id,
+                    targetPv.province.id,
+                    vs.units,
+                    vs.map,
+                    preferredCarriers
+                  )
+                : findLivePreviewConvoyPath(
+                    unit,
+                    targetPv.province.id,
+                    vs.units,
+                    vs.map,
+                    preferredCarriers
+                  );
+          }
 
           if (carrierProvs && carrierProvs.length > 0) {
             const waypointPvs = [
@@ -1831,7 +2003,14 @@ for (int i = 0; i < 3; i++) {
 
               const multiHopCurve = new THREE.CatmullRomCurve3(anchors, false, 'centripetal', 0.45);
               const totalSamples = Math.max(44, (waypointPvs.length - 1) * 18);
-              const minShellR = vs.map.layerShells[originPv.province.layer].outer + 0.07;
+              const allSameLayer = waypointPvs.every(
+                (pv) => pv.province.layer === originPv.province.layer
+              );
+              const minShellR = allSameLayer
+                ? vs.map.layerShells[originPv.province.layer].outer + 0.07
+                : Math.min(
+                    ...waypointPvs.map((pv) => vs.map.layerShells[pv.province.layer].outer)
+                  ) + 0.05;
               const pts: THREE.Vector3[] = [];
               for (let i = 0; i <= totalSamples; i++) {
                 const pt = multiHopCurve.getPoint(i / totalSamples);
@@ -1977,13 +2156,29 @@ for (int i = 0; i < 3; i++) {
             targetPv.province.id
           );
           for (const cid of ph.preferredCarriers) preferred.add(cid);
-          const carrierProvs = findAnyConvoyPath(
-            auxPv.province.id,
-            targetPv.province.id,
-            vs.units,
-            vs.map,
-            preferred
-          );
+          const carrierProvs = isHistoricalOrdersMode
+            ? orderVisibleConvoyWaypoints(
+                auxPv.province.id,
+                targetPv.province.id,
+                Array.from(preferred),
+                vs.map
+              )
+            : vs.role === 'gm'
+              ? findAnyConvoyPath(
+                  auxPv.province.id,
+                  targetPv.province.id,
+                  vs.units,
+                  vs.map,
+                  preferred
+                )
+              : findLivePreviewConvoyPathForRoute(
+                  auxPv.province.id,
+                  targetPv.province.id,
+                  vs.viewerPowerId ?? undefined,
+                  vs.units,
+                  vs.map,
+                  preferred
+                );
           if (carrierProvs && carrierProvs.length > 0) {
             const waypointPvs = [
               auxPv,
@@ -2025,7 +2220,14 @@ for (int i = 0; i < 3; i++) {
 
               const multiHopCurve = new THREE.CatmullRomCurve3(anchors, false, 'centripetal', 0.45);
               const totalSamples = Math.max(44, (waypointPvs.length - 1) * 18);
-              const minShellR = vs.map.layerShells[auxPv.province.layer].outer + 0.07;
+              const allSameLayer = waypointPvs.every(
+                (pv) => pv.province.layer === auxPv.province.layer
+              );
+              const minShellR = allSameLayer
+                ? vs.map.layerShells[auxPv.province.layer].outer + 0.07
+                : Math.min(
+                    ...waypointPvs.map((pv) => vs.map.layerShells[pv.province.layer].outer)
+                  ) + 0.05;
               const pts: THREE.Vector3[] = [];
               for (let i = 0; i <= totalSamples; i++) {
                 const pt = multiHopCurve.getPoint(i / totalSamples);
@@ -2551,6 +2753,8 @@ for (int i = 0; i < 3; i++) {
     convoyArmyProvinceId,
     highlightedTargetIds,
     hideLiveOrders,
+    showPingAlerts,
+    pingRevealedProvinceIds,
     historicalOrders,
     historicalRetreats,
   ]);

@@ -44,15 +44,6 @@ function sphericalReliefOffset(
   }
 
   // Ocean layer
-  if (relief.terrain === 'hydrothermal-vent') {
-    if (kind === 'centroid') {
-      // Vent chimney crater lip
-      return 0.007;
-    }
-    // Seamount volcanic shoulder
-    return 0.019 + (ridgeB * 0.5 + micro * 0.5) * 0.006;
-  }
-
   // Abyssal ocean trench/basin contour
   const abyss = (ridgeA * 0.5 + ridgeB * 0.5) * 0.009;
   return kind === 'centroid' ? abyss * 0.45 : abyss;

@@ -8,9 +8,10 @@ import {
   adjudicateRetreatsPhase,
   updateSupplyOwnershipAfterFall,
 } from '../shared/adjudicator.ts';
-import { getEuropaDemoMap, POWERS } from '../shared/europaMap.ts';
+import { buildRoomMap, getEuropaDemoMap, POWERS } from '../shared/europaMap.ts';
 import {
   canUnitOccupyProvince,
+  computeOceanPingRevealedIds,
   computeVisibleProvinceIds,
   generateValidBuildOptions,
   generateValidOrdersForUnit,
@@ -32,12 +33,17 @@ import type {
   TheatreProvinceView,
   TheatreViewState,
   TimelineSnapshotView,
+  TunnelLink,
   UnitState,
   UnitType,
   ValidBuildOption,
   ValidOrderOption,
   ValidRetreatOption,
 } from '../shared/types.ts';
+
+const SOLO_VICTORY_SC_THRESHOLD = 31;
+const DEFAULT_DEADLINE_HOURS = 72;
+const GRACE_PERIOD_HOURS = 24;
 
 interface StoredPowerCredential {
   powerId: string;
@@ -54,8 +60,11 @@ interface StoredTimelineSnapshot {
   resolvedAt: string;
   preUnits: UnitState[];
   preOwnership: Record<string, string | null>;
+  preTunnels?: TunnelLink[];
   postUnits: UnitState[];
   postOwnership: Record<string, string | null>;
+  postTunnels?: TunnelLink[];
+  pingRevealedByPower?: Record<string, string[]>;
   resolvedOrders: ResolvedOrderRecord[];
   resolvedRetreats: ResolvedRetreatRecord[];
   resolvedBuilds: ResolvedBuildRecord[];
@@ -75,8 +84,8 @@ interface StoredRoom {
   units: UnitState[];
   dislodgedUnits: DislodgedUnitState[];
   contestedProvinceIds: string[];
+  tunnels: TunnelLink[];
   ownership: Record<string, string | null>;
-  homeProvincesByPower: Record<string, string[]>;
   ordersByPower: Record<string, Record<string, Order>>;
   retreatOrdersByPower: Record<string, Record<string, RetreatOrder>>;
   buildOrdersByPower: Record<string, Record<string, BuildOrder>>;
@@ -84,6 +93,16 @@ interface StoredRoom {
   nmrCountByPower: Record<string, number>;
   consecutiveNmrByPower: Record<string, number>;
   civilDisorderByPower: Record<string, boolean>;
+  drawVotesByPower: Record<string, boolean>;
+  activePingRevealedByPower: Record<string, string[]>;
+  ordersDeadlineHours: number;
+  retreatBuildDeadlineHours: number;
+  phaseDeadlineAt: string | null;
+  inGracePeriod: boolean;
+  paused: boolean;
+  pauseReason: string | null;
+  winnerPowerId: string | null;
+  drawConcluded: boolean;
   timeline: StoredTimelineSnapshot[];
 }
 
@@ -105,6 +124,12 @@ function formatTurnLabel(year: number, season: Season): string {
   return `Orbit ${year} · ${season}`;
 }
 
+function clampDeadlineHours(val: unknown): number {
+  const num = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(num) || num <= 0) return DEFAULT_DEADLINE_HOURS;
+  return Math.max(1, Math.min(720, Math.round(num)));
+}
+
 function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredRoom {
   const ordersByPower: Record<string, Record<string, Order>> = raw.ordersByPower ?? {};
   const retreatOrdersByPower: Record<string, Record<string, RetreatOrder>> =
@@ -115,6 +140,8 @@ function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredR
   const nmrCountByPower: Record<string, number> = raw.nmrCountByPower ?? {};
   const consecutiveNmrByPower: Record<string, number> = raw.consecutiveNmrByPower ?? {};
   const civilDisorderByPower: Record<string, boolean> = raw.civilDisorderByPower ?? {};
+  const drawVotesByPower: Record<string, boolean> = raw.drawVotesByPower ?? {};
+  const activePingRevealedByPower: Record<string, string[]> = raw.activePingRevealedByPower ?? {};
 
   for (const power of POWERS) {
     if (!ordersByPower[power.id]) ordersByPower[power.id] = {};
@@ -125,6 +152,12 @@ function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredR
     if (typeof consecutiveNmrByPower[power.id] !== 'number') consecutiveNmrByPower[power.id] = 0;
     if (typeof civilDisorderByPower[power.id] !== 'boolean') {
       civilDisorderByPower[power.id] = false;
+    }
+    if (typeof drawVotesByPower[power.id] !== 'boolean') {
+      drawVotesByPower[power.id] = false;
+    }
+    if (!Array.isArray(activePingRevealedByPower[power.id])) {
+      activePingRevealedByPower[power.id] = [];
     }
   }
 
@@ -137,6 +170,25 @@ function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredR
     raw.phase === 'Retreat' || raw.phase === 'Build' || raw.phase === 'Orders'
       ? raw.phase
       : 'Orders';
+
+  const baseMap = getEuropaDemoMap();
+  const tunnels =
+    Array.isArray(raw.tunnels) && raw.tunnels.length > 0
+      ? raw.tunnels
+      : baseMap.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } }));
+
+  const ordersDeadlineHours = clampDeadlineHours(raw.ordersDeadlineHours);
+  const retreatBuildDeadlineHours = clampDeadlineHours(raw.retreatBuildDeadlineHours);
+  const paused = Boolean(raw.paused);
+  const winnerPowerId = typeof raw.winnerPowerId === 'string' ? raw.winnerPowerId : null;
+  const drawConcluded = Boolean(raw.drawConcluded);
+  const defaultDeadlineHours = phase === 'Orders' ? ordersDeadlineHours : retreatBuildDeadlineHours;
+  const phaseDeadlineAt =
+    paused || winnerPowerId || drawConcluded
+      ? null
+      : typeof raw.phaseDeadlineAt === 'string'
+      ? raw.phaseDeadlineAt
+      : new Date(Date.now() + defaultDeadlineHours * 3600 * 1000).toISOString();
 
   return {
     roomCode: raw.roomCode,
@@ -151,8 +203,8 @@ function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredR
     units: Array.isArray(raw.units) ? raw.units : [],
     dislodgedUnits: Array.isArray(raw.dislodgedUnits) ? raw.dislodgedUnits : [],
     contestedProvinceIds: Array.isArray(raw.contestedProvinceIds) ? raw.contestedProvinceIds : [],
+    tunnels,
     ownership: raw.ownership ?? {},
-    homeProvincesByPower: raw.homeProvincesByPower ?? {},
     ordersByPower,
     retreatOrdersByPower,
     buildOrdersByPower,
@@ -160,6 +212,16 @@ function normalizeRoom(raw: Partial<StoredRoom> & { roomCode: string }): StoredR
     nmrCountByPower,
     consecutiveNmrByPower,
     civilDisorderByPower,
+    drawVotesByPower,
+    activePingRevealedByPower,
+    ordersDeadlineHours,
+    retreatBuildDeadlineHours,
+    phaseDeadlineAt,
+    inGracePeriod: Boolean(raw.inGracePeriod),
+    paused,
+    pauseReason: typeof raw.pauseReason === 'string' ? raw.pauseReason : null,
+    winnerPowerId,
+    drawConcluded,
     timeline: Array.isArray(raw.timeline) ? raw.timeline : [],
   };
 }
@@ -279,10 +341,13 @@ function generateRandomCode(length: number): string {
   return out;
 }
 
+function getRoomMap(room: StoredRoom): EuropaMap {
+  return buildRoomMap(room.tunnels);
+}
+
 function generateInitialDeployment(): {
   units: UnitState[];
   ownership: Record<string, string | null>;
-  homeProvincesByPower: Record<string, string[]>;
 } {
   const map = getEuropaDemoMap();
   const occupiedProvinces = new Set<string>();
@@ -293,108 +358,109 @@ function generateInitialDeployment(): {
     ownership[prov.id] = null;
   }
 
-  const pickProvince = (
-    preferredUnitType: UnitType,
-    preferredLayer: 'surface' | 'caves' | 'ocean',
-    requireSupplyCenter: boolean
-  ) => {
-    const candidates = map.provinces.filter(
-      (p) =>
-        !occupiedProvinces.has(p.id) &&
-        p.layer === preferredLayer &&
-        canUnitOccupyProvince(preferredUnitType, p) &&
-        (!requireSupplyCenter || p.isSupplyCenter)
-    );
-    if (candidates.length > 0) return candidates[0];
-    const fallback = map.provinces.filter(
-      (p) =>
-        !occupiedProvinces.has(p.id) &&
-        p.layer === preferredLayer &&
-        canUnitOccupyProvince(preferredUnitType, p)
-    );
-    if (fallback.length > 0) return fallback[0];
-    return map.provinces.find(
-      (p) => !occupiedProvinces.has(p.id) && canUnitOccupyProvince(preferredUnitType, p)
-    );
-  };
-
-  const pickedAnchors: Array<{ x: number; y: number; z: number }> = [];
-
-  const pickSpreadSurfaceSC = () => {
-    const candidates = map.provinces.filter(
-      (p) =>
-        !occupiedProvinces.has(p.id) &&
-        p.layer === 'surface' &&
-        p.isSupplyCenter &&
-        canUnitOccupyProvince('army', p)
-    );
-    if (candidates.length === 0) return undefined;
-    if (pickedAnchors.length === 0) return candidates[0];
-    let best = candidates[0];
-    let bestMinDist = -Infinity;
-    for (const c of candidates) {
-      let minDist = Infinity;
-      for (const a of pickedAnchors) {
-        const d = 1 - (c.centroid.x * a.x + c.centroid.y * a.y + c.centroid.z * a.z);
-        if (d < minDist) minDist = d;
+  // Spread 7 flooded-cavern SCs evenly across the Caves layer for starting Submarines
+  const floodedCaverns = map.provinces.filter(
+    (p) => p.layer === 'caves' && p.terrain === 'flooded-cavern' && p.isSupplyCenter
+  );
+  const spreadSubSites: typeof floodedCaverns = [];
+  if (floodedCaverns.length > 0) {
+    spreadSubSites.push(floodedCaverns[0]);
+    const used = new Set([floodedCaverns[0].id]);
+    while (spreadSubSites.length < POWERS.length && spreadSubSites.length < floodedCaverns.length) {
+      let best = floodedCaverns.find((c) => !used.has(c.id))!;
+      let bestMinDist = -Infinity;
+      for (const cand of floodedCaverns) {
+        if (used.has(cand.id)) continue;
+        let minDist = Infinity;
+        for (const s of spreadSubSites) {
+          const d =
+            1 -
+            (cand.centroid.x * s.centroid.x +
+              cand.centroid.y * s.centroid.y +
+              cand.centroid.z * s.centroid.z);
+          if (d < minDist) minDist = d;
+        }
+        if (minDist > bestMinDist) {
+          bestMinDist = minDist;
+          best = cand;
+        }
       }
-      if (minDist > bestMinDist) {
-        bestMinDist = minDist;
-        best = c;
-      }
+      spreadSubSites.push(best);
+      used.add(best.id);
     }
-    return best;
-  };
+  }
 
-  POWERS.forEach((power) => {
-    const firstArmyProv =
-      pickSpreadSurfaceSC() ||
-      pickProvince('army', 'surface', true) ||
-      pickProvince('army', 'surface', false);
-    if (!firstArmyProv) return;
-    pickedAnchors.push(firstArmyProv.centroid);
-
-    const assignedForPower: Array<{ type: UnitType; provId: string }> = [
-      { type: 'army', provId: firstArmyProv.id },
-    ];
-    occupiedProvinces.add(firstArmyProv.id);
-
-    const byId = new Map(map.provinces.map((p) => [p.id, p]));
-
-    const surfaceScCandidates = map.provinces.filter(
-      (p) =>
-        !occupiedProvinces.has(p.id) &&
-        p.layer === 'surface' &&
-        p.isSupplyCenter &&
-        canUnitOccupyProvince('cruiser', p)
-    );
-    surfaceScCandidates.sort((a, b) => {
-      const da =
-        a.centroid.x * firstArmyProv.centroid.x +
-        a.centroid.y * firstArmyProv.centroid.y +
-        a.centroid.z * firstArmyProv.centroid.z;
-      const db =
-        b.centroid.x * firstArmyProv.centroid.x +
-        b.centroid.y * firstArmyProv.centroid.y +
-        b.centroid.z * firstArmyProv.centroid.z;
+  const pickNearestUnoccupied = (
+    candidates: typeof map.provinces,
+    anchor: { x: number; y: number; z: number }
+  ) => {
+    const avail = candidates.filter((p) => !occupiedProvinces.has(p.id));
+    if (avail.length === 0) return undefined;
+    avail.sort((a, b) => {
+      const da = a.centroid.x * anchor.x + a.centroid.y * anchor.y + a.centroid.z * anchor.z;
+      const db = b.centroid.x * anchor.x + b.centroid.y * anchor.y + b.centroid.z * anchor.z;
       return db - da;
     });
-    const cruiserProv =
-      surfaceScCandidates[0] ||
-      pickProvince('cruiser', 'surface', false);
+    return avail[0];
+  };
 
-    if (cruiserProv) {
-      occupiedProvinces.add(cruiserProv.id);
-      assignedForPower.push({ type: 'cruiser', provId: cruiserProv.id });
+  POWERS.forEach((power, idx) => {
+    const subProv =
+      spreadSubSites[idx] ??
+      pickNearestUnoccupied(
+        map.provinces.filter(
+          (p) => p.layer === 'caves' && canUnitOccupyProvince('submarine', p) && p.isSupplyCenter
+        ),
+        { x: 0, y: 1, z: 0 }
+      );
+    if (!subProv) return;
+
+    occupiedProvinces.add(subProv.id);
+    const assignedForPower: Array<{ type: UnitType; provId: string }> = [
+      { type: 'submarine', provId: subProv.id },
+    ];
+
+    // 2. Cave Army on nearest unoccupied dry-cavern SC (or any unoccupied Cave SC)
+    const caveArmyProv =
+      pickNearestUnoccupied(
+        map.provinces.filter(
+          (p) => p.layer === 'caves' && p.terrain === 'dry-cavern' && p.isSupplyCenter
+        ),
+        subProv.centroid
+      ) ??
+      pickNearestUnoccupied(
+        map.provinces.filter(
+          (p) => p.layer === 'caves' && canUnitOccupyProvince('army', p) && p.isSupplyCenter
+        ),
+        subProv.centroid
+      );
+    if (caveArmyProv) {
+      occupiedProvinces.add(caveArmyProv.id);
+      assignedForPower.push({ type: 'army', provId: caveArmyProv.id });
     }
 
-    const neighborArmy = [...firstArmyProv.neighbors, ...(cruiserProv?.neighbors ?? [])]
-      .map((id) => byId.get(id))
-      .find((p) => p && !occupiedProvinces.has(p.id) && canUnitOccupyProvince('army', p));
-    const secondArmyProv = neighborArmy || pickProvince('army', 'surface', false);
-    if (secondArmyProv) {
-      occupiedProvinces.add(secondArmyProv.id);
-      assignedForPower.push({ type: 'army', provId: secondArmyProv.id });
+    // 3. Surface Cruiser on nearest unoccupied Surface SC
+    const surfaceCruiserProv = pickNearestUnoccupied(
+      map.provinces.filter(
+        (p) => p.layer === 'surface' && p.isSupplyCenter && canUnitOccupyProvince('cruiser', p)
+      ),
+      subProv.centroid
+    );
+    if (surfaceCruiserProv) {
+      occupiedProvinces.add(surfaceCruiserProv.id);
+      assignedForPower.push({ type: 'cruiser', provId: surfaceCruiserProv.id });
+    }
+
+    // 4. Surface Army on nearest unoccupied Surface SC to the Surface Cruiser
+    const surfaceArmyProv = pickNearestUnoccupied(
+      map.provinces.filter(
+        (p) => p.layer === 'surface' && p.isSupplyCenter && canUnitOccupyProvince('army', p)
+      ),
+      surfaceCruiserProv?.centroid ?? subProv.centroid
+    );
+    if (surfaceArmyProv) {
+      occupiedProvinces.add(surfaceArmyProv.id);
+      assignedForPower.push({ type: 'army', provId: surfaceArmyProv.id });
     }
 
     assignedForPower.forEach((slot, uIdx) => {
@@ -406,57 +472,29 @@ function generateInitialDeployment(): {
         provinceId: slot.provId,
       });
     });
-
-    const currentScCount = assignedForPower.filter((s) => byId.get(s.provId)?.isSupplyCenter).length;
-    const neededSc = Math.max(0, assignedForPower.length - currentScCount);
-    if (neededSc > 0) {
-      const caveScs = map.provinces
-        .filter((p) => p.layer === 'caves' && p.isSupplyCenter && ownership[p.id] === null)
-        .sort((a, b) => {
-          const da =
-            a.centroid.x * firstArmyProv.centroid.x +
-            a.centroid.y * firstArmyProv.centroid.y +
-            a.centroid.z * firstArmyProv.centroid.z;
-          const db =
-            b.centroid.x * firstArmyProv.centroid.x +
-            b.centroid.y * firstArmyProv.centroid.y +
-            b.centroid.z * firstArmyProv.centroid.z;
-          return db - da;
-        });
-      for (let i = 0; i < neededSc && i < caveScs.length; i++) {
-        ownership[caveScs[i].id] = power.id;
-      }
-    }
   });
 
-  const homeProvincesByPower: Record<string, string[]> = {};
-  for (const power of POWERS) {
-    homeProvincesByPower[power.id] = Object.entries(ownership)
-      .filter(([provId, owner]) => owner === power.id && map.provinces.find((p) => p.id === provId)?.isSupplyCenter)
-      .map(([provId]) => provId);
-  }
-
-  return { units, ownership, homeProvincesByPower };
+  return { units, ownership };
 }
 
-export function getHomeProvincesForPower(room: StoredRoom, powerId: string): string[] {
-  if (room.homeProvincesByPower?.[powerId]?.length) {
-    return room.homeProvincesByPower[powerId];
-  }
-  const map = getEuropaDemoMap();
-  const scIds = new Set(map.provinces.filter((p) => p.isSupplyCenter).map((p) => p.id));
-  return Object.entries(room.ownership)
-    .filter(([provId, owner]) => owner === powerId && scIds.has(provId))
-    .map(([provId]) => provId);
+function getSupplyCountForPower(room: StoredRoom, powerId: string, map: EuropaMap): number {
+  const provById = new Map(map.provinces.map((p) => [p.id, p]));
+  return Object.entries(room.ownership).filter(
+    ([provId, owner]) => owner === powerId && provById.get(provId)?.isSupplyCenter
+  ).length;
 }
 
 function getAdjustmentDeltaForPower(room: StoredRoom, powerId: string, map: EuropaMap): number {
   const unitCount = room.units.filter((u) => u.powerId === powerId).length;
-  const provById = new Map(map.provinces.map((p) => [p.id, p]));
-  const supplyCount = Object.entries(room.ownership).filter(
-    ([provId, owner]) => owner === powerId && provById.get(provId)?.isSupplyCenter
-  ).length;
-  return supplyCount - unitCount;
+  return getSupplyCountForPower(room, powerId, map) - unitCount;
+}
+
+function getSurvivingPowerIds(room: StoredRoom, map: EuropaMap): string[] {
+  return POWERS.filter((power) => {
+    const unitCount = room.units.filter((u) => u.powerId === power.id).length;
+    const supplyCount = getSupplyCountForPower(room, power.id, map);
+    return unitCount > 0 || supplyCount > 0;
+  }).map((p) => p.id);
 }
 
 function doesPowerRequireSubmission(room: StoredRoom, powerId: string, map: EuropaMap): boolean {
@@ -470,24 +508,61 @@ function doesPowerRequireSubmission(room: StoredRoom, powerId: string, map: Euro
   return getAdjustmentDeltaForPower(room, powerId, map) !== 0;
 }
 
-function isPowerOrderSheetComplete(room: StoredRoom, powerId: string, map: EuropaMap): boolean {
+function didPowerIssueAnyOrder(room: StoredRoom, powerId: string): boolean {
+  if (room.submittedByPower[powerId]) return true;
   if (room.phase === 'Orders') {
-    const units = room.units.filter((u) => u.powerId === powerId);
-    const staged = room.ordersByPower[powerId] ?? {};
-    return units.every((u) => Boolean(staged[u.id]));
+    return Object.keys(room.ordersByPower[powerId] ?? {}).length > 0;
   }
   if (room.phase === 'Retreat') {
-    const dislodged = room.dislodgedUnits.filter((d) => d.unit.powerId === powerId);
-    const staged = room.retreatOrdersByPower[powerId] ?? {};
-    return dislodged.every((d) => Boolean(staged[d.unit.id]));
+    return Object.keys(room.retreatOrdersByPower[powerId] ?? {}).length > 0;
   }
-  const delta = getAdjustmentDeltaForPower(room, powerId, map);
-  if (delta === 0) return true;
-  const staged = room.buildOrdersByPower[powerId] ?? {};
-  for (let i = 0; i < Math.abs(delta); i++) {
-    if (!staged[`slot-${i}`]) return false;
+  return Object.keys(room.buildOrdersByPower[powerId] ?? {}).length > 0;
+}
+
+function schedulePhaseDeadline(room: StoredRoom): void {
+  if (room.paused || room.winnerPowerId || room.drawConcluded) {
+    room.phaseDeadlineAt = null;
+    room.inGracePeriod = false;
+    return;
   }
-  return true;
+  const hours =
+    room.phase === 'Orders' ? room.ordersDeadlineHours : room.retreatBuildDeadlineHours;
+  room.inGracePeriod = false;
+  room.phaseDeadlineAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+}
+
+function evaluateVictoryAndDraws(room: StoredRoom, map: EuropaMap): string[] {
+  const logs: string[] = [];
+  for (const power of POWERS) {
+    const scCount = getSupplyCountForPower(room, power.id, map);
+    if (scCount >= SOLO_VICTORY_SC_THRESHOLD) {
+      room.winnerPowerId = power.id;
+      room.paused = false;
+      room.pauseReason = null;
+      room.inGracePeriod = false;
+      room.phaseDeadlineAt = null;
+      logs.push(
+        `SOLO VICTORY: ${power.name} (${power.code}) controls ${scCount}/${SOLO_VICTORY_SC_THRESHOLD} required Supply Centers!`
+      );
+      return logs;
+    }
+  }
+
+  const survivors = getSurvivingPowerIds(room, map);
+  for (const p of POWERS) {
+    if (!survivors.includes(p.id)) {
+      room.drawVotesByPower[p.id] = false;
+    }
+  }
+  if (survivors.length > 0 && survivors.every((id) => Boolean(room.drawVotesByPower[id]))) {
+    room.drawConcluded = true;
+    room.paused = false;
+    room.pauseReason = null;
+    room.inGracePeriod = false;
+    room.phaseDeadlineAt = null;
+    logs.push('DIPLOMATIC DRAW CONCLUDED by unanimous vote of all surviving powers.');
+  }
+  return logs;
 }
 
 function resetRoomPhaseDrafts(room: StoredRoom): void {
@@ -499,29 +574,35 @@ function resetRoomPhaseDrafts(room: StoredRoom): void {
   }
 }
 
-function applyNmrCheckForCurrentPhase(room: StoredRoom, map: EuropaMap): string[] {
+/**
+ * Records an NMR ONLY when a required power issued zero orders (neither locked nor staged any
+ * partial order/retreat/build). NMRs accumulate non-consecutively across the game.
+ */
+function applyNmrCheckForCurrentPhase(room: StoredRoom, map: EuropaMap): {
+  logs: string[];
+  nmrTriggered: boolean;
+  hitMaxNmrPowers: string[];
+} {
   const logs: string[] = [];
+  const hitMaxNmrPowers: string[] = [];
+  let nmrTriggered = false;
+
   for (const power of POWERS) {
     if (!doesPowerRequireSubmission(room, power.id, map)) continue;
-    const submitted = Boolean(room.submittedByPower[power.id]);
-    const complete = isPowerOrderSheetComplete(room, power.id, map);
+    const issuedAny = didPowerIssueAnyOrder(room, power.id);
 
-    if (!submitted || !complete) {
+    if (!issuedAny) {
+      nmrTriggered = true;
       room.nmrCountByPower[power.id] = (room.nmrCountByPower[power.id] ?? 0) + 1;
-      room.consecutiveNmrByPower[power.id] = (room.consecutiveNmrByPower[power.id] ?? 0) + 1;
-      const streak = room.consecutiveNmrByPower[power.id];
-      logs.push(`${power.code} recorded an NMR (streak ${streak}/3).`);
-      if (streak >= 3) {
-        room.civilDisorderByPower[power.id] = true;
-        logs.push(
-          `${power.code} entered CIVIL DISORDER after 3 consecutive NMRs (awaiting GM takeover).`
-        );
+      room.consecutiveNmrByPower[power.id] = room.nmrCountByPower[power.id];
+      const totalNmrs = room.nmrCountByPower[power.id];
+      logs.push(`${power.code} recorded an NMR (total ${totalNmrs}/3; 0 orders issued).`);
+      if (totalNmrs >= 3) {
+        hitMaxNmrPowers.push(power.code);
       }
-    } else {
-      room.consecutiveNmrByPower[power.id] = 0;
     }
   }
-  return logs;
+  return { logs, nmrTriggered, hitMaxNmrPowers };
 }
 
 function advanceSeasonAfterMovementOrRetreat(
@@ -544,7 +625,6 @@ function advanceSeasonAfterMovementOrRetreat(
     };
   }
 
-  // After Fall (and any Fall Retreats): enter Winter Build iff at least 1 power needs adjustment
   const anyAdjustment = POWERS.some((p) => getAdjustmentDeltaForPower(room, p.id, map) !== 0);
   if (anyAdjustment) {
     return {
@@ -564,12 +644,27 @@ function advanceSeasonAfterMovementOrRetreat(
 }
 
 /**
- * Executes DATC adjudication for the room's active phase, applies NMR & Civil Disorder rules,
- * records a turn timeline snapshot, clears staged orders, and advances to the next seasonal phase.
+ * Executes DATC adjudication for the room's active phase, applies Ping reveals & Bore/Fill tunnel
+ * mutations, checks partial-order NMR accumulation, checks 31-SC Solo Victory, records a
+ * timeline snapshot, clears staged orders, and advances to the next seasonal phase.
  */
-export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: string[] } {
-  const map = getEuropaDemoMap();
-  const nmrLogs = applyNmrCheckForCurrentPhase(room, map);
+export function runAdjudicationForRoom(
+  room: StoredRoom,
+  options: { checkNmrs?: boolean } = { checkNmrs: true }
+): { resolutionLog: string[] } {
+  const map = getRoomMap(room);
+  const preTunnels = room.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } }));
+  const nmrCheck =
+    options.checkNmrs === false
+      ? { logs: [], nmrTriggered: false, hitMaxNmrPowers: [] }
+      : applyNmrCheckForCurrentPhase(room, map);
+  const nmrLogs = [...nmrCheck.logs];
+  if (nmrCheck.hitMaxNmrPowers.length > 0) {
+    room.paused = true;
+    room.pauseReason = `${nmrCheck.hitMaxNmrPowers.join(', ')} reached 3 accumulated NMRs — paused awaiting Game Master intervention.`;
+    nmrLogs.push(room.pauseReason);
+  }
+
   const preUnits = room.units.map((u) => ({ ...u }));
   const preOwnership = { ...room.ownership };
   const turnIndex = room.timeline.length + 1;
@@ -591,6 +686,18 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
     });
 
     room.units = res.units;
+    room.tunnels = res.nextTunnels;
+    const postMap = getRoomMap(room);
+
+    // Refresh post-move Ping reveals for this movement turn only
+    const pingRevealedByPower: Record<string, string[]> = {};
+    for (const power of POWERS) {
+      const originIds = res.successfulPingOriginIdsByPower[power.id] ?? [];
+      pingRevealedByPower[power.id] =
+        originIds.length > 0 ? computeOceanPingRevealedIds(originIds, postMap) : [];
+    }
+    room.activePingRevealedByPower = pingRevealedByPower;
+
     const combinedLog = [...res.resolutionLog, ...nmrLogs];
 
     if (res.dislodgedUnits.length > 0) {
@@ -608,8 +715,11 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
         resolvedAt,
         preUnits,
         preOwnership,
+        preTunnels,
         postUnits: room.units.map((u) => ({ ...u })),
         postOwnership: { ...room.ownership },
+        postTunnels: room.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } })),
+        pingRevealedByPower,
         resolvedOrders: res.resolvedOrders,
         resolvedRetreats: [],
         resolvedBuilds: [],
@@ -618,11 +728,14 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
 
       resetRoomPhaseDrafts(room);
       room.phase = 'Retreat';
+      schedulePhaseDeadline(room);
     } else {
       room.dislodgedUnits = [];
       room.contestedProvinceIds = [];
-      const adv = advanceSeasonAfterMovementOrRetreat(room, map);
+      const adv = advanceSeasonAfterMovementOrRetreat(room, postMap);
       combinedLog.push(...adv.capturesLog);
+      const victoryLogs = evaluateVictoryAndDraws(room, postMap);
+      combinedLog.push(...victoryLogs);
 
       room.timeline.push({
         id: `turn-${turnIndex}-${room.year}-${room.season}-orders`,
@@ -634,8 +747,11 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
         resolvedAt,
         preUnits,
         preOwnership,
+        preTunnels,
         postUnits: room.units.map((u) => ({ ...u })),
         postOwnership: { ...room.ownership },
+        postTunnels: room.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } })),
+        pingRevealedByPower,
         resolvedOrders: res.resolvedOrders,
         resolvedRetreats: [],
         resolvedBuilds: [],
@@ -643,10 +759,13 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
       });
 
       resetRoomPhaseDrafts(room);
-      room.year = adv.nextYear;
-      room.season = adv.nextSeason;
-      room.phase = adv.nextPhase;
-      room.turnLabel = formatTurnLabel(room.year, room.season);
+      if (!room.winnerPowerId && !room.drawConcluded) {
+        room.year = adv.nextYear;
+        room.season = adv.nextSeason;
+        room.phase = adv.nextPhase;
+        room.turnLabel = formatTurnLabel(room.year, room.season);
+        schedulePhaseDeadline(room);
+      }
     }
 
     persistRoomsToDisk();
@@ -676,6 +795,8 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
 
     const adv = advanceSeasonAfterMovementOrRetreat(room, map);
     const combinedLog = [...res.resolutionLog, ...adv.capturesLog, ...nmrLogs];
+    const victoryLogs = evaluateVictoryAndDraws(room, map);
+    combinedLog.push(...victoryLogs);
 
     room.timeline.push({
       id: `turn-${turnIndex}-${room.year}-${room.season}-retreat`,
@@ -687,8 +808,10 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
       resolvedAt,
       preUnits,
       preOwnership,
+      preTunnels,
       postUnits: room.units.map((u) => ({ ...u })),
       postOwnership: { ...room.ownership },
+      postTunnels: room.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } })),
       resolvedOrders: [],
       resolvedRetreats: res.resolvedRetreats,
       resolvedBuilds: [],
@@ -696,19 +819,20 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
     });
 
     resetRoomPhaseDrafts(room);
-    room.year = adv.nextYear;
-    room.season = adv.nextSeason;
-    room.phase = adv.nextPhase;
-    room.turnLabel = formatTurnLabel(room.year, room.season);
+    if (!room.winnerPowerId && !room.drawConcluded) {
+      room.year = adv.nextYear;
+      room.season = adv.nextSeason;
+      room.phase = adv.nextPhase;
+      room.turnLabel = formatTurnLabel(room.year, room.season);
+      schedulePhaseDeadline(room);
+    }
     persistRoomsToDisk();
     return { resolutionLog: combinedLog };
   }
 
-  // BUILD PHASE
-  const homeByPower: Record<string, string[]> = {};
+  // BUILD PHASE (Build Anywhere)
   const effectiveBuilds: Record<string, Record<string, BuildOrder>> = {};
   for (const power of POWERS) {
-    homeByPower[power.id] = getHomeProvincesForPower(room, power.id);
     effectiveBuilds[power.id] = room.civilDisorderByPower[power.id]
       ? {}
       : { ...(room.buildOrdersByPower[power.id] ?? {}) };
@@ -719,7 +843,6 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
     turnLabel: room.turnLabel,
     units: room.units,
     ownership: room.ownership,
-    homeProvincesByPower: homeByPower,
     buildOrdersByPower: effectiveBuilds,
     civilDisorderByPower: room.civilDisorderByPower,
     powerIds: POWERS.map((p) => p.id),
@@ -731,6 +854,8 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
   room.dislodgedUnits = [];
   room.contestedProvinceIds = [];
   const combinedLog = [...res.resolutionLog, ...nmrLogs];
+  const victoryLogs = evaluateVictoryAndDraws(room, map);
+  combinedLog.push(...victoryLogs);
 
   room.timeline.push({
     id: `turn-${turnIndex}-${room.year}-winter-build`,
@@ -742,8 +867,10 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
     resolvedAt,
     preUnits,
     preOwnership,
+    preTunnels,
     postUnits: room.units.map((u) => ({ ...u })),
     postOwnership: { ...room.ownership },
+    postTunnels: room.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } })),
     resolvedOrders: [],
     resolvedRetreats: [],
     resolvedBuilds: res.resolvedBuilds,
@@ -751,16 +878,22 @@ export function runAdjudicationForRoom(room: StoredRoom): { resolutionLog: strin
   });
 
   resetRoomPhaseDrafts(room);
-  room.year += 1;
-  room.season = 'Spring';
-  room.phase = 'Orders';
-  room.turnLabel = formatTurnLabel(room.year, room.season);
+  if (!room.winnerPowerId && !room.drawConcluded) {
+    room.year += 1;
+    room.season = 'Spring';
+    room.phase = 'Orders';
+    room.turnLabel = formatTurnLabel(room.year, room.season);
+    schedulePhaseDeadline(room);
+  }
   persistRoomsToDisk();
   return { resolutionLog: combinedLog };
 }
 
 function checkAndAutoAdjudicate(room: StoredRoom): { adjudicated: boolean; resolutionLog?: string[] } {
-  const map = getEuropaDemoMap();
+  if (room.paused || room.winnerPowerId || room.drawConcluded) {
+    return { adjudicated: false };
+  }
+  const map = getRoomMap(room);
   const requiredPowers = POWERS.filter((p) => doesPowerRequireSubmission(room, p.id, map));
   if (requiredPowers.length === 0) {
     return { adjudicated: false };
@@ -769,11 +902,64 @@ function checkAndAutoAdjudicate(room: StoredRoom): { adjudicated: boolean; resol
   if (!allLocked) {
     return { adjudicated: false };
   }
-  const res = runAdjudicationForRoom(room);
+  const res = runAdjudicationForRoom(room, { checkNmrs: false });
   return { adjudicated: true, resolutionLog: res.resolutionLog };
 }
 
-export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
+/**
+ * Evaluates expired phase deadlines:
+ * - If no required active power issued 0 orders, adjudicates immediately.
+ * - If any required active power issued 0 orders, increments their accumulated nmrCount:
+ *   - If any power reaches 3 accumulated NMRs, pauses the game for GM intervention.
+ *   - Otherwise enters/repeats a 24h grace period.
+ */
+function processExpiredDeadlineForRoom(room: StoredRoom): boolean {
+  if (room.paused || room.winnerPowerId || room.drawConcluded || !room.phaseDeadlineAt) {
+    return false;
+  }
+  const deadlineMs = Date.parse(room.phaseDeadlineAt);
+  if (!Number.isFinite(deadlineMs) || Date.now() < deadlineMs) {
+    return false;
+  }
+
+  const map = getRoomMap(room);
+  const nmrCheck = applyNmrCheckForCurrentPhase(room, map);
+  if (!nmrCheck.nmrTriggered) {
+    runAdjudicationForRoom(room, { checkNmrs: false });
+    return true;
+  }
+
+  if (nmrCheck.hitMaxNmrPowers.length > 0) {
+    room.paused = true;
+    room.inGracePeriod = false;
+    room.phaseDeadlineAt = null;
+    room.pauseReason = `${nmrCheck.hitMaxNmrPowers.join(', ')} reached 3 accumulated NMRs — paused awaiting Game Master intervention.`;
+  } else {
+    room.inGracePeriod = true;
+    room.phaseDeadlineAt = new Date(Date.now() + GRACE_PERIOD_HOURS * 3600 * 1000).toISOString();
+  }
+  persistRoomsToDisk();
+  return true;
+}
+
+let deadlineSchedulerHandle: NodeJS.Timeout | null = null;
+
+export function startDeadlineScheduler(onRoomUpdated: (roomCode: string) => void): void {
+  if (deadlineSchedulerHandle) clearInterval(deadlineSchedulerHandle);
+  deadlineSchedulerHandle = setInterval(() => {
+    for (const room of rooms.values()) {
+      if (processExpiredDeadlineForRoom(room)) {
+        onRoomUpdated(room.roomCode);
+      }
+    }
+  }, 15_000);
+}
+
+export function createRoom(
+  roomNameInput?: string,
+  ordersDeadlineHoursInput?: number,
+  retreatBuildDeadlineHoursInput?: number
+): RoomCredentialsPayload {
   let roomCode = generateRandomCode(6);
   while (rooms.has(roomCode)) {
     roomCode = generateRandomCode(6);
@@ -783,6 +969,9 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
     typeof roomNameInput === 'string' && roomNameInput.trim().length > 0
       ? roomNameInput.trim().slice(0, 48)
       : `Operation Europa ${roomCode}`;
+
+  const ordersDeadlineHours = clampDeadlineHours(ordersDeadlineHoursInput);
+  const retreatBuildDeadlineHours = clampDeadlineHours(retreatBuildDeadlineHoursInput);
 
   const gameMasterPasscode = `GM-${generateRandomCode(6)}`;
   const powerPasscodes: RoomCredentialsPayload['powerPasscodes'] = [];
@@ -803,7 +992,8 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
     });
   }
 
-  const { units, ownership, homeProvincesByPower } = generateInitialDeployment();
+  const baseMap = getEuropaDemoMap();
+  const { units, ownership } = generateInitialDeployment();
   const ordersByPower: Record<string, Record<string, Order>> = {};
   const retreatOrdersByPower: Record<string, Record<string, RetreatOrder>> = {};
   const buildOrdersByPower: Record<string, Record<string, BuildOrder>> = {};
@@ -811,6 +1001,8 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
   const nmrCountByPower: Record<string, number> = {};
   const consecutiveNmrByPower: Record<string, number> = {};
   const civilDisorderByPower: Record<string, boolean> = {};
+  const drawVotesByPower: Record<string, boolean> = {};
+  const activePingRevealedByPower: Record<string, string[]> = {};
 
   for (const power of POWERS) {
     ordersByPower[power.id] = {};
@@ -820,6 +1012,8 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
     nmrCountByPower[power.id] = 0;
     consecutiveNmrByPower[power.id] = 0;
     civilDisorderByPower[power.id] = false;
+    drawVotesByPower[power.id] = false;
+    activePingRevealedByPower[power.id] = [];
   }
 
   const room: StoredRoom = {
@@ -835,8 +1029,8 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
     units,
     dislodgedUnits: [],
     contestedProvinceIds: [],
+    tunnels: baseMap.tunnels.map((t) => ({ ...t, anchorDirection: { ...t.anchorDirection } })),
     ownership,
-    homeProvincesByPower,
     ordersByPower,
     retreatOrdersByPower,
     buildOrdersByPower,
@@ -844,6 +1038,16 @@ export function createRoom(roomNameInput?: string): RoomCredentialsPayload {
     nmrCountByPower,
     consecutiveNmrByPower,
     civilDisorderByPower,
+    drawVotesByPower,
+    activePingRevealedByPower,
+    ordersDeadlineHours,
+    retreatBuildDeadlineHours,
+    phaseDeadlineAt: new Date(Date.now() + ordersDeadlineHours * 3600 * 1000).toISOString(),
+    inGracePeriod: false,
+    paused: false,
+    pauseReason: null,
+    winnerPowerId: null,
+    drawConcluded: false,
     timeline: [],
   };
 
@@ -920,6 +1124,12 @@ export function stageOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Game Master accounts inspect and adjudicate rather than issuing unit orders.' };
   }
@@ -935,8 +1145,17 @@ export function stageOrderForSession(
     return { ok: false, error: 'Unit does not belong to your power.' };
   }
 
-  const map = getEuropaDemoMap();
-  const visibleIds = computeVisibleProvinceIds(session.powerId, room.units, map);
+  const map = getRoomMap(room);
+  const baseVisibleIds = computeVisibleProvinceIds(
+    session.powerId,
+    room.units,
+    map,
+    room.ownership
+  );
+  const visibleIds = new Set([
+    ...baseVisibleIds,
+    ...(room.activePingRevealedByPower[session.powerId] ?? []),
+  ]);
   const visibleUnits = room.units.filter((u) => visibleIds.has(u.provinceId));
   const validOptions = generateValidOrdersForUnit(unit, visibleUnits, map);
 
@@ -968,6 +1187,12 @@ export function clearOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear unit orders.' };
   }
@@ -989,6 +1214,12 @@ export function clearAllOrdersForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear unit orders.' };
   }
@@ -1006,6 +1237,12 @@ export function stageRetreatOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can issue retreat orders.' };
   }
@@ -1023,7 +1260,7 @@ export function stageRetreatOrderForSession(
     return { ok: false, error: 'No matching dislodged unit for your power.' };
   }
 
-  const map = getEuropaDemoMap();
+  const map = getRoomMap(room);
   const occupied = new Set(room.units.map((u) => u.provinceId));
   const contested = new Set(room.contestedProvinceIds);
   const options = generateValidRetreatOptionsForUnit(dislodged, occupied, contested, map);
@@ -1054,6 +1291,12 @@ export function clearRetreatOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear retreat orders.' };
   }
@@ -1072,6 +1315,12 @@ export function clearAllRetreatOrdersForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear retreat orders.' };
   }
@@ -1088,6 +1337,12 @@ export function clearAllBuildOrdersForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear build orders.' };
   }
@@ -1104,6 +1359,12 @@ export function submitOrdersForSession(
 ): { ok: true; view: TheatreViewState; adjudicated: boolean } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can submit orders.' };
   }
@@ -1129,6 +1390,12 @@ export function stageBuildOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can stage build or disband selections.' };
   }
@@ -1140,13 +1407,11 @@ export function stageBuildOrderForSession(
   }
 
   const slotIdx = Number(slotKey.replace('slot-', ''));
-  const map = getEuropaDemoMap();
-  const homeIds = getHomeProvincesForPower(room, session.powerId);
+  const map = getRoomMap(room);
   const { adjustmentDelta, options } = generateValidBuildOptions(
     session.powerId,
     room.units,
     room.ownership,
-    homeIds,
     map
   );
 
@@ -1202,6 +1467,12 @@ export function clearBuildOrderForSession(
 ): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (room.paused) {
+    return { ok: false, error: 'Operation is currently paused awaiting Game Master action.' };
+  }
   if (session.role !== 'power' || !session.powerId) {
     return { ok: false, error: 'Only powers can clear build orders.' };
   }
@@ -1215,6 +1486,56 @@ export function clearBuildOrderForSession(
   return { ok: true, view: buildTheatreViewState(room, session) };
 }
 
+export function toggleDrawVoteForSession(
+  session: SessionInfo
+): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
+  const room = rooms.get(session.roomCode);
+  if (!room) return { ok: false, error: 'Room not found.' };
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+  if (session.role !== 'power' || !session.powerId) {
+    return { ok: false, error: 'Only surviving powers may vote for a Draw.' };
+  }
+  const map = getRoomMap(room);
+  const survivors = getSurvivingPowerIds(room, map);
+  if (!survivors.includes(session.powerId)) {
+    return { ok: false, error: 'Eliminated powers cannot participate in draw votes.' };
+  }
+
+  room.drawVotesByPower[session.powerId] = !room.drawVotesByPower[session.powerId];
+  evaluateVictoryAndDraws(room, map);
+  persistRoomsToDisk();
+  return { ok: true, view: buildTheatreViewState(room, session) };
+}
+
+export function gmTogglePauseForSession(
+  session: SessionInfo,
+  desiredPaused?: boolean
+): { ok: true; view: TheatreViewState } | { ok: false; error: string } {
+  const room = rooms.get(session.roomCode);
+  if (!room) return { ok: false, error: 'Room not found.' };
+  if (session.role !== 'gm') {
+    return { ok: false, error: 'Only the Game Master can pause or resume the match.' };
+  }
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
+
+  const nextPaused = typeof desiredPaused === 'boolean' ? desiredPaused : !room.paused;
+  room.paused = nextPaused;
+  if (nextPaused) {
+    room.pauseReason = 'Paused manually by Game Master.';
+    room.phaseDeadlineAt = null;
+    room.inGracePeriod = false;
+  } else {
+    room.pauseReason = null;
+    schedulePhaseDeadline(room);
+  }
+  persistRoomsToDisk();
+  return { ok: true, view: buildTheatreViewState(room, session) };
+}
+
 export function setRoomPhaseForSession(
   session: SessionInfo,
   phase: GamePhase
@@ -1223,6 +1544,9 @@ export function setRoomPhaseForSession(
   if (!room) return { ok: false, error: 'Room not found.' };
   if (session.role !== 'gm') {
     return { ok: false, error: 'Only the Game Master can switch turn phases.' };
+  }
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
   }
 
   room.phase = phase;
@@ -1235,6 +1559,7 @@ export function setRoomPhaseForSession(
   for (const power of POWERS) {
     room.submittedByPower[power.id] = null;
   }
+  schedulePhaseDeadline(room);
   persistRoomsToDisk();
 
   return { ok: true, view: buildTheatreViewState(room, session) };
@@ -1251,10 +1576,8 @@ export function adjustPowerSupplyForTest(
     return { ok: false, error: 'Only the Game Master can adjust supply center ownership.' };
   }
 
-  const map = getEuropaDemoMap();
+  const map = getRoomMap(room);
   const occupied = new Set(room.units.map((u) => u.provinceId));
-  const homeList = getHomeProvincesForPower(room, powerId);
-  room.homeProvincesByPower[powerId] = [...homeList];
 
   if (delta > 0) {
     const candidate =
@@ -1266,9 +1589,6 @@ export function adjustPowerSupplyForTest(
       return { ok: false, error: 'No unoccupied supply center available to assign.' };
     }
     room.ownership[candidate.id] = powerId;
-    if (!room.homeProvincesByPower[powerId].includes(candidate.id)) {
-      room.homeProvincesByPower[powerId].push(candidate.id);
-    }
   } else {
     const ownedSc = map.provinces.find(
       (p) => p.isSupplyCenter && room.ownership[p.id] === powerId
@@ -1281,6 +1601,7 @@ export function adjustPowerSupplyForTest(
 
   room.buildOrdersByPower[powerId] = {};
   room.submittedByPower[powerId] = null;
+  evaluateVictoryAndDraws(room, map);
   persistRoomsToDisk();
 
   return { ok: true, view: buildTheatreViewState(room, session) };
@@ -1294,6 +1615,9 @@ export function resolveBuildsForSession(
   if (session.role !== 'gm') {
     return { ok: false, error: 'Only the Game Master can apply staged build orders.' };
   }
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
 
   runAdjudicationForRoom(room);
   return { ok: true, view: buildTheatreViewState(room, session) };
@@ -1304,6 +1628,9 @@ export function invokeAdjudicatorHook(session: SessionInfo) {
   if (!room) return { ok: false as const, error: 'Room not found.' };
   if (session.role !== 'gm') {
     return { ok: false as const, error: 'Only the Game Master can adjudicate the active turn.' };
+  }
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false as const, error: 'This operation has already concluded.' };
   }
 
   const result = runAdjudicationForRoom(room);
@@ -1323,15 +1650,21 @@ export function gmTakeoverPowerForSession(
   const room = rooms.get(session.roomCode);
   if (!room) return { ok: false, error: 'Room not found.' };
   if (session.role !== 'gm') {
-    return { ok: false, error: 'Only the Game Master can execute a Civil Disorder takeover.' };
+    return { ok: false, error: 'Only the Game Master can execute a Civil Disorder / NMR takeover.' };
   }
   if (!POWERS.some((p) => p.id === powerId)) {
     return { ok: false, error: 'Unknown power ID.' };
   }
 
   room.civilDisorderByPower[powerId] = false;
+  room.nmrCountByPower[powerId] = 0;
   room.consecutiveNmrByPower[powerId] = 0;
   room.submittedByPower[powerId] = null;
+  if (room.paused && !POWERS.some((p) => (room.nmrCountByPower[p.id] ?? 0) >= 3)) {
+    room.paused = false;
+    room.pauseReason = null;
+    schedulePhaseDeadline(room);
+  }
   persistRoomsToDisk();
 
   return { ok: true, view: buildTheatreViewState(room, session) };
@@ -1353,8 +1686,11 @@ export function gmDemoRandomizeAndLockForSession(
   if (session.role !== 'gm') {
     return { ok: false, error: 'Only the Game Master can run the demo randomizer.' };
   }
+  if (room.winnerPowerId || room.drawConcluded) {
+    return { ok: false, error: 'This operation has already concluded.' };
+  }
 
-  const map = getEuropaDemoMap();
+  const map = getRoomMap(room);
   const nowIso = new Date().toISOString();
 
   if (room.phase === 'Orders') {
@@ -1363,7 +1699,7 @@ export function gmDemoRandomizeAndLockForSession(
       const units = room.units.filter((u) => u.powerId === power.id);
       if (units.length === 0) continue;
 
-      const visibleIds = computeVisibleProvinceIds(power.id, room.units, map);
+      const visibleIds = computeVisibleProvinceIds(power.id, room.units, map, room.ownership);
       const visibleUnits = room.units.filter((u) => visibleIds.has(u.provinceId));
       room.ordersByPower[power.id] = {};
 
@@ -1375,14 +1711,19 @@ export function gmDemoRandomizeAndLockForSession(
         const supportsAndConvoys = opts.filter(
           (o) => o.category === 'support' || o.category === 'convoy'
         );
+        const pingsAndBores = opts.filter(
+          (o) => o.category === 'ping' || o.category === 'bore'
+        );
         const holds = opts.filter((o) => o.category === 'hold');
 
         const roll = crypto.randomInt(0, 100);
         let pool = opts;
-        if (roll < 55 && moves.length > 0) {
+        if (roll < 50 && moves.length > 0) {
           pool = moves;
-        } else if (roll < 80 && supportsAndConvoys.length > 0) {
+        } else if (roll < 72 && supportsAndConvoys.length > 0) {
           pool = supportsAndConvoys;
+        } else if (roll < 86 && pingsAndBores.length > 0) {
+          pool = pingsAndBores;
         } else if (holds.length > 0) {
           pool = holds;
         }
@@ -1416,12 +1757,10 @@ export function gmDemoRandomizeAndLockForSession(
   } else {
     for (const power of POWERS) {
       if (room.civilDisorderByPower[power.id]) continue;
-      const homeIds = getHomeProvincesForPower(room, power.id);
       const { adjustmentDelta, options } = generateValidBuildOptions(
         power.id,
         room.units,
         room.ownership,
-        homeIds,
         map
       );
       if (adjustmentDelta === 0) continue;
@@ -1465,7 +1804,7 @@ export function gmDemoRandomizeAndLockForSession(
     }
   }
 
-  const adjResult = runAdjudicationForRoom(room);
+  const adjResult = runAdjudicationForRoom(room, { checkNmrs: false });
   return {
     ok: true,
     view: buildTheatreViewState(room, session),
@@ -1488,16 +1827,28 @@ function projectProvincesForViewer(
   units: UnitState[],
   ownership: Record<string, string | null>,
   isGm: boolean,
-  viewerPowerId: string | null
-): { provinces: TheatreProvinceView[]; visibleUnits: UnitState[] } {
-  const visibleIds =
+  viewerPowerId: string | null,
+  pingRevealedIds: string[] = []
+): {
+  provinces: TheatreProvinceView[];
+  visibleUnits: UnitState[];
+  pingOnlyRevealedIds: string[];
+} {
+  const baseVisibleIds =
     isGm || !viewerPowerId
       ? new Set(map.provinces.map((p) => p.id))
-      : computeVisibleProvinceIds(viewerPowerId, units, map);
+      : computeVisibleProvinceIds(viewerPowerId, units, map, ownership);
+
+  const pingOnlyRevealedIds =
+    isGm || !viewerPowerId
+      ? []
+      : Array.from(new Set(pingRevealedIds.filter((id) => !baseVisibleIds.has(id))));
+
+  const effectiveVisibleIds = new Set([...baseVisibleIds, ...pingOnlyRevealedIds]);
 
   const visibleUnits = isGm
     ? units.map((u) => ({ ...u }))
-    : units.filter((u) => visibleIds.has(u.provinceId)).map((u) => ({ ...u }));
+    : units.filter((u) => effectiveVisibleIds.has(u.provinceId)).map((u) => ({ ...u }));
 
   const unitsByProvince = new Map<string, UnitState[]>();
   for (const u of visibleUnits) {
@@ -1507,7 +1858,7 @@ function projectProvincesForViewer(
   }
 
   const provinces: TheatreProvinceView[] = map.provinces.map((prov) => {
-    const isVisible = visibleIds.has(prov.id);
+    const isVisible = effectiveVisibleIds.has(prov.id);
     const ownerPowerId = isVisible ? (ownership[prov.id] ?? null) : null;
     return {
       province: prov,
@@ -1518,51 +1869,123 @@ function projectProvincesForViewer(
     };
   });
 
-  return { provinces, visibleUnits };
+  return { provinces, visibleUnits, pingOnlyRevealedIds };
+}
+
+/**
+ * Computes province IDs where a unit controlled by `viewerPowerId` (or any unit for GM)
+ * was spotted by ANOTHER power's successful Ping, triggering the "being pinged" (!) alert.
+ * The player who issued the Ping does not receive `!` alerts on units they revealed.
+ */
+function computePingAlertedProvinceIds(
+  units: UnitState[],
+  dislodgedUnits: DislodgedUnitState[],
+  pingRevealedByPower: Record<string, string[]>,
+  isGm: boolean,
+  viewerPowerId: string | null
+): string[] {
+  const entries = Object.entries(pingRevealedByPower);
+  if (entries.length === 0) return [];
+
+  const alerted = new Set<string>();
+  const candidates: Array<{ powerId: string; provinceId: string }> = [
+    ...units.map((u) => ({ powerId: u.powerId, provinceId: u.provinceId })),
+    ...dislodgedUnits.map((d) => ({
+      powerId: d.unit.powerId,
+      provinceId: d.dislodgedFromProvinceId,
+    })),
+  ];
+
+  for (const target of candidates) {
+    if (!isGm && target.powerId !== viewerPowerId) continue;
+    for (const [pingerPowerId, revealedIds] of entries) {
+      if (pingerPowerId === target.powerId) continue;
+      if (revealedIds.includes(target.provinceId)) {
+        alerted.add(target.provinceId);
+        break;
+      }
+    }
+  }
+
+  return Array.from(alerted);
 }
 
 function buildFilteredTimelineForViewer(
   room: StoredRoom,
-  map: EuropaMap,
   isGm: boolean,
   viewerPowerId: string | null
 ): TimelineSnapshotView[] {
-  const provById = new Map(map.provinces.map((p) => [p.id, p]));
+  const defaultTunnels = getEuropaDemoMap().tunnels;
 
   return room.timeline.map((snap) => {
+    const preMap = buildRoomMap(snap.preTunnels ?? defaultTunnels);
+    const postMap = buildRoomMap(snap.postTunnels ?? snap.preTunnels ?? defaultTunnels);
+    const postProvById = new Map(postMap.provinces.map((p) => [p.id, p]));
+
+    // Pre-adjudication board strictly excludes Ping reveals
     const pre = projectProvincesForViewer(
-      map,
+      preMap,
       snap.preUnits,
       snap.preOwnership,
       isGm,
-      viewerPowerId
+      viewerPowerId,
+      []
     );
+    const snapPingIds =
+      !isGm && viewerPowerId ? snap.pingRevealedByPower?.[viewerPowerId] ?? [] : [];
     const post = projectProvincesForViewer(
-      map,
+      postMap,
       snap.postUnits,
       snap.postOwnership,
       isGm,
-      viewerPowerId
+      viewerPowerId,
+      snapPingIds
     );
 
     // STRICT FOW RULE: Enemy orders are visible IF AND ONLY IF they originate on the Surface layer
-    const visibleOrders = snap.resolvedOrders.filter(
+    const visibleOrdersRaw = snap.resolvedOrders.filter(
       (rec) =>
         isGm ||
         rec.powerId === viewerPowerId ||
-        provById.get(rec.originProvinceId)?.layer === 'surface'
+        postProvById.get(rec.originProvinceId)?.layer === 'surface'
     );
+    const visibleOrders = visibleOrdersRaw.map((rec) => {
+      if (
+        rec.order.type !== 'move' ||
+        !rec.order.viaConvoy ||
+        rec.convoyPathProvinceIds === undefined ||
+        isGm
+      ) {
+        return rec;
+      }
+      const visibleCarrierProvIds = new Set(
+        visibleOrdersRaw
+          .filter(
+            (c) =>
+              c.order.type === 'convoy' &&
+              c.order.auxiliaryProvinceId === rec.originProvinceId &&
+              c.order.targetProvinceId === rec.order.targetProvinceId
+          )
+          .map((c) => c.originProvinceId)
+      );
+      return {
+        ...rec,
+        convoyPathProvinceIds: rec.convoyPathProvinceIds.filter((provId) =>
+          visibleCarrierProvIds.has(provId)
+        ),
+      };
+    });
     const visibleRetreats = snap.resolvedRetreats.filter(
       (rec) =>
         isGm ||
         rec.powerId === viewerPowerId ||
-        provById.get(rec.originProvinceId)?.layer === 'surface'
+        postProvById.get(rec.originProvinceId)?.layer === 'surface'
     );
     const visibleBuilds = snap.resolvedBuilds.filter(
       (rec) =>
         isGm ||
         rec.powerId === viewerPowerId ||
-        (rec.order.provinceId ? provById.get(rec.order.provinceId)?.layer === 'surface' : false)
+        (rec.order.provinceId ? postProvById.get(rec.order.provinceId)?.layer === 'surface' : false)
     );
 
     let filteredLog: string[];
@@ -1592,13 +2015,17 @@ function buildFilteredTimelineForViewer(
       for (const rawLine of snap.resolutionLog) {
         if (
           rawLine.includes('NMR') ||
+          rawLine.includes('paused') ||
+          rawLine.includes('SOLO VICTORY') ||
+          rawLine.includes('DRAW CONCLUDED') ||
           rawLine.includes('CIVIL DISORDER') ||
-          rawLine.includes('dislodged — entering Retreat')
+          rawLine.includes('dislodged — entering Retreat') ||
+          rawLine.includes('vertical tunnel')
         ) {
           lines.push(rawLine);
         } else if (rawLine.includes(' captured by ')) {
           const code = rawLine.split(' ')[0];
-          const p = map.provinces.find((pr) => pr.code === code);
+          const p = postMap.provinces.find((pr) => pr.code === code);
           if (p && (p.layer === 'surface' || post.visibleUnits.some((u) => u.provinceId === p.id))) {
             lines.push(rawLine);
           }
@@ -1617,8 +2044,17 @@ function buildFilteredTimelineForViewer(
       resolvedAt: snap.resolvedAt,
       preProvinces: pre.provinces,
       preUnits: pre.visibleUnits,
+      preTunnels: snap.preTunnels ?? defaultTunnels,
       postProvinces: post.provinces,
       postUnits: post.visibleUnits,
+      postTunnels: snap.postTunnels ?? snap.preTunnels ?? defaultTunnels,
+      pingRevealedProvinceIds: computePingAlertedProvinceIds(
+        snap.postUnits,
+        [],
+        snap.pingRevealedByPower ?? {},
+        isGm,
+        viewerPowerId
+      ),
       visibleOrders,
       visibleRetreats,
       visibleBuilds,
@@ -1628,15 +2064,18 @@ function buildFilteredTimelineForViewer(
 }
 
 export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): TheatreViewState {
-  const map = getEuropaDemoMap();
+  const map = getRoomMap(room);
   const isGm = session.role === 'gm';
+  const activePingIds =
+    !isGm && session.powerId ? room.activePingRevealedByPower[session.powerId] ?? [] : [];
 
   const { provinces, visibleUnits } = projectProvincesForViewer(
     map,
     room.units,
     room.ownership,
     isGm,
-    session.powerId
+    session.powerId,
+    activePingIds
   );
 
   const visibleIds = new Set(provinces.filter((p) => p.visible).map((p) => p.province.id));
@@ -1677,16 +2116,13 @@ export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): T
     }
   }
 
-  let homeProvinceIds: string[] = [];
   let adjustmentDelta = 0;
   let validBuildOptions: ValidBuildOption[] = [];
   if (!isGm && session.powerId) {
-    homeProvinceIds = getHomeProvincesForPower(room, session.powerId);
     const buildCalc = generateValidBuildOptions(
       session.powerId,
       room.units,
       room.ownership,
-      homeProvinceIds,
       map
     );
     adjustmentDelta = buildCalc.adjustmentDelta;
@@ -1720,11 +2156,17 @@ export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): T
       consecutiveNmrCount: room.consecutiveNmrByPower[power.id] ?? 0,
       inCivilDisorder: Boolean(room.civilDisorderByPower[power.id]),
       isEliminated: unitCount === 0 && supplyCount === 0,
+      drawVoted: Boolean(room.drawVotesByPower[power.id]),
     };
   });
 
+  const survivingPowerIds = powerSummaries
+    .filter((p) => !p.isEliminated)
+    .map((p) => p.powerId);
+  const drawVotedPowerIds = survivingPowerIds.filter((id) => Boolean(room.drawVotesByPower[id]));
+
   const viewerPower = session.powerId ? POWERS.find((p) => p.id === session.powerId) ?? null : null;
-  const timeline = buildFilteredTimelineForViewer(room, map, isGm, session.powerId);
+  const timeline = buildFilteredTimelineForViewer(room, isGm, session.powerId);
 
   return {
     roomCode: room.roomCode,
@@ -1742,7 +2184,13 @@ export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): T
     units: visibleUnits,
     dislodgedUnits: visibleDislodged,
     contestedProvinceIds: isGm ? [...room.contestedProvinceIds] : [],
-    homeProvinceIds,
+    pingRevealedProvinceIds: computePingAlertedProvinceIds(
+      room.units,
+      room.dislodgedUnits,
+      room.activePingRevealedByPower,
+      isGm,
+      session.powerId
+    ),
     adjustmentDelta,
     friendlyOrders,
     friendlyRetreatOrders,
@@ -1755,6 +2203,17 @@ export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): T
     friendlyInCivilDisorder: Boolean(
       session.powerId && room.civilDisorderByPower[session.powerId]
     ),
+    friendlyDrawVoted: Boolean(session.powerId && room.drawVotesByPower[session.powerId]),
+    ordersDeadlineHours: room.ordersDeadlineHours,
+    retreatBuildDeadlineHours: room.retreatBuildDeadlineHours,
+    phaseDeadlineAt: room.phaseDeadlineAt,
+    inGracePeriod: room.inGracePeriod,
+    paused: room.paused,
+    pauseReason: room.pauseReason,
+    winnerPowerId: room.winnerPowerId,
+    drawConcluded: room.drawConcluded,
+    drawVotedPowerIds,
+    survivingPowerIds,
     validOrdersByUnit,
     validRetreatOrdersByUnit,
     validBuildOptions,
@@ -1765,7 +2224,7 @@ export function buildTheatreViewState(room: StoredRoom, session: SessionInfo): T
     timeline,
     adjudicatorStatus: {
       implemented: true,
-      note: 'DATC Kruijswijk adjudicator active — auto-resolves when all active powers lock.',
+      note: 'DATC Kruijswijk adjudicator active — auto-resolves when all active powers lock or deadline elapses.',
     },
   };
 }

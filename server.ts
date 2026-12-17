@@ -16,6 +16,7 @@ import {
   getSessionByToken,
   gmDemoRandomizeAndLockForSession,
   gmTakeoverPowerForSession,
+  gmTogglePauseForSession,
   initRoomStore,
   invokeAdjudicatorHook,
   resolveBuildsForSession,
@@ -23,7 +24,9 @@ import {
   stageBuildOrderForSession,
   stageOrderForSession,
   stageRetreatOrderForSession,
+  startDeadlineScheduler,
   submitOrdersForSession,
+  toggleDrawVoteForSession,
   type SessionInfo,
 } from './src/server/gameStore.ts';
 
@@ -66,7 +69,13 @@ async function startServer() {
   // Create a new Europa Diplomacy room with 7 unique power passcodes + 1 Game Master passcode
   app.post('/api/rooms', (req, res) => {
     const roomName = typeof req.body?.roomName === 'string' ? req.body.roomName : undefined;
-    const credentials = createRoom(roomName);
+    const ordersDeadlineHours =
+      typeof req.body?.ordersDeadlineHours === 'number' ? req.body.ordersDeadlineHours : undefined;
+    const retreatBuildDeadlineHours =
+      typeof req.body?.retreatBuildDeadlineHours === 'number'
+        ? req.body.retreatBuildDeadlineHours
+        : undefined;
+    const credentials = createRoom(roomName, ordersDeadlineHours, retreatBuildDeadlineHours);
     res.status(201).json(credentials);
   });
 
@@ -335,6 +344,45 @@ async function startServer() {
     res.json(result.view);
   });
 
+  // Surviving Power: Toggle unanimous Draw Vote
+  app.post('/api/rooms/:code/draw-vote', (req, res) => {
+    const token = extractBearerToken(req);
+    const session = getSessionByToken(token);
+    if (!session || session.roomCode !== req.params.code.toUpperCase()) {
+      res.status(401).json({ error: 'Unauthorized session for this operation.' });
+      return;
+    }
+
+    const result = toggleDrawVoteForSession(session);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+
+    broadcastRoomUpdate(session.roomCode);
+    res.json(result.view);
+  });
+
+  // Game Master: Pause or resume match timer & adjudication
+  app.post('/api/rooms/:code/gm/pause', (req, res) => {
+    const token = extractBearerToken(req);
+    const session = getSessionByToken(token);
+    if (!session || session.roomCode !== req.params.code.toUpperCase()) {
+      res.status(401).json({ error: 'Unauthorized session for this operation.' });
+      return;
+    }
+
+    const paused = typeof req.body?.paused === 'boolean' ? req.body.paused : undefined;
+    const result = gmTogglePauseForSession(session, paused);
+    if (!result.ok) {
+      res.status(403).json({ error: result.error });
+      return;
+    }
+
+    broadcastRoomUpdate(session.roomCode);
+    res.json(result.view);
+  });
+
   // Stage a Build / Disband / Waive selection for a slot during the Build phase
   app.put('/api/rooms/:code/builds', (req, res) => {
     const token = extractBearerToken(req);
@@ -510,6 +558,7 @@ async function startServer() {
   }
 
   await initRoomStore();
+  startDeadlineScheduler(broadcastRoomUpdate);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Europa Sub-Crustal Command server listening on http://0.0.0.0:${PORT}`);

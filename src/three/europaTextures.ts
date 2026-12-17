@@ -13,7 +13,6 @@ export const TERRAIN_KIND_INDEX: Record<TerrainType, number> = {
   'dry-cavern': 1,
   'flooded-cavern': 2,
   'abyssal-ocean': 3,
-  'hydrothermal-vent': 4,
 };
 
 function fract(x: number): number {
@@ -398,7 +397,7 @@ export function applyEuropaLayerShader(
         diffuseColor.rgb = mix(diffuseColor.rgb, texTint, 1.0 - uFogged * 0.86);
         europaNormalSlope = ((macroC.ba - 0.5) * 1.65 + (microC.ba - 0.5) * 0.95) * capMask;
       } else {
-        // Subsurface Sea (3 = abyssal-ocean, 4 = hydrothermal-vent)
+        // Subsurface Sea (3 = abyssal-ocean)
         vec2 shiftA = vec2(uTime * 0.017, uTime * 0.011);
         vec2 shiftB = vec2(-uTime * 0.013, uTime * 0.019);
         vec4 waveA = sampleTriplanar(uTexOcean, eDir, 0.95, shiftA);
@@ -411,16 +410,6 @@ export function applyEuropaLayerShader(
         vec3 crestTint = vec3(0.12, 0.42, 0.60);
         vec3 texTint = mix(abyssDark, diffuseColor.rgb * 1.25, swell);
         texTint = mix(texTint, crestTint, smoothstep(0.35, 0.95, caustic) * 0.55);
-
-        if (uTerrainKind > 3.5) {
-          // Hydrothermal Vent: warm mineral plume & emerald-amber vent chimney glow
-          float pulse = 0.85 + 0.15 * sin(uTime * 1.35 + uSeed * 6.2831);
-          float ventFocus = smoothstep(0.30, 0.95, vCapFactor);
-          vec3 mineralAmber = vec3(0.72, 0.42, 0.18) * pulse;
-          vec3 plumeTeal = vec3(0.16, 0.66, 0.56);
-          texTint = mix(texTint, plumeTeal, ventFocus * 0.48);
-          texTint = mix(texTint, mineralAmber, pow(ventFocus, 2.2) * (0.35 + 0.45 * caustic));
-        }
 
         diffuseColor.rgb = mix(diffuseColor.rgb, texTint, 1.0 - uFogged * 0.86);
         europaNormalSlope = ((waveA.ba - 0.5) * 1.35 + (waveB.ba - 0.5) * 1.05) * capMask;

@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Crosshair,
   Dices,
   EyeOff,
+  Handshake,
   Maximize2,
   Minimize2,
+  Pause,
+  Pickaxe,
   Play,
   Radio,
+  Radar,
   Send,
   Shield,
   SkipForward,
@@ -55,6 +60,9 @@ interface OrderDrawerProps {
   onTestAdjudicator: () => Promise<string[]>;
   onGmDemoRandomize: () => Promise<string[]>;
   onGmTakeoverPower: (powerId: string) => Promise<void>;
+  onGmTogglePause: () => Promise<void>;
+  onToggleDrawVote: () => Promise<void>;
+  onTriggerBoreMode?: () => void;
   onFocusProvince: (provinceId: string) => void;
 }
 
@@ -85,6 +93,9 @@ export function OrderDrawer({
   onTestAdjudicator,
   onGmDemoRandomize,
   onGmTakeoverPower,
+  onGmTogglePause,
+  onToggleDrawVote,
+  onTriggerBoreMode,
   onFocusProvince,
 }: OrderDrawerProps) {
   const [internalDrawerMode, setInternalDrawerMode] = useState<DrawerMode>('docked');
@@ -326,7 +337,13 @@ export function OrderDrawer({
       ? viewState.powerSummaries.find((p) => p.powerId === viewState.viewerPowerId)?.supplyCount ?? 0
       : 0;
 
-  const isPowerBlocked = isViewingHistory || viewState.friendlyInCivilDisorder;
+  const isGameEnded = Boolean(viewState.winnerPowerId || viewState.drawConcluded);
+  const isPowerBlocked =
+    isViewingHistory || viewState.friendlyInCivilDisorder || viewState.paused || isGameEnded;
+  const winnerPower = viewState.winnerPowerId ? powerById.get(viewState.winnerPowerId) : undefined;
+  const isSurvivingViewer =
+    viewState.role === 'power' &&
+    Boolean(viewState.viewerPowerId && viewState.survivingPowerIds.includes(viewState.viewerPowerId));
 
   return (
     <aside className={containerClass}>
@@ -353,9 +370,9 @@ export function OrderDrawer({
                   />
                 )}
                 <span className="truncate">{viewState.viewerPower?.name}</span>
-                {viewState.friendlyConsecutiveNmrCount > 0 && !viewState.friendlyInCivilDisorder && (
+                {viewState.friendlyNmrCount > 0 && !viewState.friendlyInCivilDisorder && (
                   <span className="font-mono text-[10px] text-amber-300">
-                    NMR {viewState.friendlyConsecutiveNmrCount}/3
+                    NMR {viewState.friendlyNmrCount}/3
                   </span>
                 )}
               </div>
@@ -420,6 +437,36 @@ export function OrderDrawer({
         </div>
       )}
 
+      {/* Game Concluded Banner */}
+      {isGameEnded && (
+        <div className="px-3.5 py-2.5 bg-emerald-500/15 border-b border-emerald-500/40 flex items-start gap-2 text-[11px] text-emerald-200 shrink-0">
+          <Award className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-emerald-300">
+              {winnerPower
+                ? `Solo Victory: ${winnerPower.name} (${winnerPower.code})`
+                : 'Unanimous Draw Concluded'}
+            </div>
+            <div>
+              {winnerPower
+                ? 'Reached 31+ Supply Centers. Operation concluded.'
+                : 'All surviving powers voted for a draw. Operation concluded.'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Paused Banner */}
+      {viewState.paused && !isGameEnded && (
+        <div className="px-3.5 py-2.5 bg-amber-500/15 border-b border-amber-500/40 flex items-start gap-2 text-[11px] text-amber-200 shrink-0">
+          <Pause className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-amber-300">Game Paused</div>
+            <div>{viewState.pauseReason ?? 'Turn timers frozen by Game Master or 3-NMR threshold.'}</div>
+          </div>
+        </div>
+      )}
+
       {/* Civil Disorder Warning Banner for Power View */}
       {viewState.role === 'power' && viewState.friendlyInCivilDisorder && (
         <div className="px-3.5 py-2.5 bg-red-500/10 border-b border-red-500/30 flex items-start gap-2 text-[11px] text-red-200 shrink-0">
@@ -427,7 +474,7 @@ export function OrderDrawer({
           <div>
             <div className="font-semibold text-red-300">Civil Disorder Active</div>
             <div>
-              3 consecutive NMRs locked command. Units auto-hold and excess units auto-disband until the Game Master triggers Takeover.
+              3 accumulated NMRs locked command. Units auto-hold and excess units auto-disband until the Game Master triggers Takeover.
             </div>
           </div>
         </div>
@@ -474,19 +521,34 @@ export function OrderDrawer({
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={submitting || isViewingHistory}
-                onClick={handleDemoRandomize}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-xs rounded-md transition-colors whitespace-nowrap"
-                title="Sets and locks valid random orders for all active powers in the current phase and resolves the turn"
-              >
-                <Dices className="w-3.5 h-3.5" />
-                Randomize &amp; Lock All (Demo)
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={submitting || isViewingHistory || isGameEnded}
+                  onClick={handleDemoRandomize}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-xs rounded-md transition-colors whitespace-nowrap"
+                  title="Sets and locks valid random orders for all active powers in the current phase and resolves the turn"
+                >
+                  <Dices className="w-3.5 h-3.5" />
+                  Randomize &amp; Lock
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting || isViewingHistory || isGameEnded}
+                  onClick={() => void onGmTogglePause()}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 font-semibold text-xs rounded-md border transition-colors whitespace-nowrap disabled:opacity-50 ${
+                    viewState.paused
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                      : 'bg-[#0D141E] hover:bg-[#15202E] text-amber-300 border-amber-500/40'
+                  }`}
+                >
+                  {viewState.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                  {viewState.paused ? 'Resume' : 'Pause'}
+                </button>
+              </div>
 
               <div className="text-[11px] text-slate-400 leading-relaxed">
-                Auto-adjudicates whenever all active non-disorder powers lock orders. Demo button works in Orders, Retreat, and Build phases.
+                31+ SCs wins immediately · Draw votes {viewState.drawVotedPowerIds.length}/{viewState.survivingPowerIds.length} · Timers: {Math.round(viewState.ordersDeadlineHours / 24 * 10) / 10}d Orders / {Math.round(viewState.retreatBuildDeadlineHours / 24 * 10) / 10}d Retreats-Builds.
               </div>
             </div>
 
@@ -562,11 +624,18 @@ export function OrderDrawer({
                       </div>
                     </div>
 
-                    {(ps.nmrCount > 0 || ps.consecutiveNmrCount > 0 || ps.inCivilDisorder) && (
+                    {(ps.nmrCount > 0 || ps.inCivilDisorder || ps.drawVoted) && (
                       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-[11px]">
-                        <span className="font-mono text-amber-300 tabular-nums">
-                          NMR {ps.consecutiveNmrCount}/3 (Total {ps.nmrCount})
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {ps.nmrCount > 0 && (
+                            <span className="font-mono text-amber-300 tabular-nums">
+                              NMR {ps.nmrCount}/3
+                            </span>
+                          )}
+                          {ps.drawVoted && (
+                            <span className="font-mono text-emerald-300">Draw Vote</span>
+                          )}
+                        </div>
                         {ps.inCivilDisorder && (
                           <button
                             type="button"
@@ -969,7 +1038,7 @@ export function OrderDrawer({
           /* POWER ORDERS PHASE UI */
           <>
             <div className="p-2.5 bg-[#070B10] border border-slate-800/80 rounded text-[11px] text-slate-400 leading-relaxed">
-              Click a unit below or on the 3D sphere to highlight valid targets, or select any legal order from its dropdown. Unordered units record an NMR on lock.
+              Partial orders default remaining units to Hold with no NMR. Issuing 0 orders at deadline triggers an NMR (24h grace; 3 accumulated NMRs pauses).
             </div>
 
             <div className="flex items-center justify-between gap-2">
@@ -1071,7 +1140,7 @@ export function OrderDrawer({
                       className="w-full px-2.5 py-2 bg-[#0D141E] border border-slate-700/80 rounded text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
                     >
                       <option value="">-- Select Order --</option>
-                      {(['hold', 'move', 'support', 'convoy'] as const).map((cat) => {
+                      {(['hold', 'move', 'support', 'convoy', 'ping', 'bore'] as const).map((cat) => {
                         const groupOpts = validOpts.filter((o) => o.category === cat);
                         if (groupOpts.length === 0) return null;
                         return (
@@ -1085,6 +1154,41 @@ export function OrderDrawer({
                         );
                       })}
                     </select>
+
+                    {(() => {
+                      const pingOpt = validOpts.find((o) => o.category === 'ping');
+                      const boreOpts = validOpts.filter((o) => o.category === 'bore');
+                      if (!pingOpt && boreOpts.length === 0) return null;
+                      return (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {pingOpt && (
+                            <button
+                              type="button"
+                              disabled={busyKey === unit.id || isPowerBlocked}
+                              onClick={() => void handleDropdownSelect(unit, pingOpt.key)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 rounded transition-colors disabled:opacity-40"
+                            >
+                              <Radar className="w-3 h-3" />
+                              Ping [P]
+                            </button>
+                          )}
+                          {boreOpts.length > 0 && onTriggerBoreMode && (
+                            <button
+                              type="button"
+                              disabled={busyKey === unit.id || isPowerBlocked}
+                              onClick={() => {
+                                onSelectUnit(unit);
+                                onTriggerBoreMode();
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 rounded transition-colors disabled:opacity-40"
+                            >
+                              <Pickaxe className="w-3 h-3" />
+                              Bore / Fill [B]
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1132,41 +1236,59 @@ export function OrderDrawer({
             )}
           </>
         ) : (
-          <button
-            type="button"
-            disabled={
-              submitting ||
-              isPowerBlocked ||
-              (isRetreatPhase && friendlyDislodged.length === 0) ||
-              (isBuildPhase && viewState.adjustmentDelta === 0)
-            }
-            onClick={handleSubmit}
-            className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 font-semibold text-xs rounded-md transition-colors whitespace-nowrap disabled:opacity-50 ${
-              viewState.friendlySubmitted
-                ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-600/35'
-                : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
-            }`}
-          >
-            {viewState.friendlySubmitted ? (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                {isBuildPhase
-                  ? `Builds Locked (${stagedBuildCount}/${requiredBuildCount})`
-                  : isRetreatPhase
-                  ? `Retreats Locked (${stagedRetreatCount}/${friendlyDislodged.length})`
-                  : `Orders Locked (${stagedOrderCount}/${friendlyUnits.length})`}
-              </>
-            ) : (
-              <>
-                <Send className="w-4 h-4" />
-                {isBuildPhase
-                  ? `Lock Build Orders (${stagedBuildCount}/${requiredBuildCount})`
-                  : isRetreatPhase
-                  ? `Lock Retreats (${stagedRetreatCount}/${friendlyDislodged.length})`
-                  : `Lock & Submit Turn (${stagedOrderCount}/${friendlyUnits.length})`}
-              </>
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={
+                submitting ||
+                isPowerBlocked ||
+                (isRetreatPhase && friendlyDislodged.length === 0) ||
+                (isBuildPhase && viewState.adjustmentDelta === 0)
+              }
+              onClick={handleSubmit}
+              className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 font-semibold text-xs rounded-md transition-colors whitespace-nowrap disabled:opacity-50 ${
+                viewState.friendlySubmitted
+                  ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-600/35'
+                  : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+              }`}
+            >
+              {viewState.friendlySubmitted ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  {isBuildPhase
+                    ? `Builds Locked (${stagedBuildCount}/${requiredBuildCount})`
+                    : isRetreatPhase
+                    ? `Retreats Locked (${stagedRetreatCount}/${friendlyDislodged.length})`
+                    : `Orders Locked (${stagedOrderCount}/${friendlyUnits.length})`}
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" />
+                  {isBuildPhase
+                    ? `Lock Build Orders (${stagedBuildCount}/${requiredBuildCount})`
+                    : isRetreatPhase
+                    ? `Lock Retreats (${stagedRetreatCount}/${friendlyDislodged.length})`
+                    : `Lock & Submit Turn (${stagedOrderCount}/${friendlyUnits.length})`}
+                </>
+              )}
+            </button>
+            {isSurvivingViewer && !isGameEnded && (
+              <button
+                type="button"
+                disabled={isViewingHistory}
+                onClick={() => void onToggleDrawVote()}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap disabled:opacity-45 ${
+                  viewState.friendlyDrawVoted
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30'
+                    : 'bg-[#070B10] text-slate-300 border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-200'
+                }`}
+              >
+                <Handshake className="w-3.5 h-3.5" />
+                {viewState.friendlyDrawVoted ? 'Draw Vote Cast' : 'Vote Unanimous Draw'} (
+                {viewState.drawVotedPowerIds.length}/{viewState.survivingPowerIds.length})
+              </button>
             )}
-          </button>
+          </div>
         )}
       </div>
     </aside>

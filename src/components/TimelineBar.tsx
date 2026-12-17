@@ -137,7 +137,7 @@ export function TimelineBar({
                     ? 'bg-emerald-400 text-slate-950 font-semibold'
                     : 'text-slate-300 hover:text-white'
                 }`}
-                title="View clean post-resolution map without order arrows"
+                title="View post-resolution map without move arrows (includes post-move Ping reveals)"
               >
                 <Layers className="w-3 h-3" />
                 Clean Result

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { computeOverlapAnchorDirection } from '../shared/europaMap.ts';
 import {
   angularDistance,
   buildConsistentCameraBasis,
@@ -17,7 +18,12 @@ import {
   splitEqualEarthPolyline,
   type NormPoint2D,
 } from '../shared/mapProjections.ts';
-import { findAnyConvoyPath, findFriendlyConvoyPath } from '../shared/rules.ts';
+import {
+  findAnyConvoyPath,
+  findLivePreviewConvoyPath,
+  findLivePreviewConvoyPathForRoute,
+  orderVisibleConvoyWaypoints,
+} from '../shared/rules.ts';
 import type {
   CameraBasis,
   LayerId,
@@ -58,6 +64,8 @@ interface LocalProjectionMapProps {
   highlightedTargetIds: Set<string>;
   previewOrder: Order | null;
   hideLiveOrders?: boolean;
+  showPingAlerts?: boolean;
+  pingRevealedProvinceIds?: string[];
   historicalOrders?: ResolvedOrderRecord[];
   historicalRetreats?: ResolvedRetreatRecord[];
   onDragBasis?: (nextBasis: CameraBasis) => void;
@@ -80,7 +88,6 @@ const TERRAIN_COLORS: Record<TerrainType, string> = {
   'dry-cavern': '#131C28',
   'flooded-cavern': '#0B2B3A',
   'abyssal-ocean': '#061322',
-  'hydrothermal-vent': '#0A2C28',
 };
 
 const FOG_TERRAIN_HEX = '#020305';
@@ -242,6 +249,7 @@ function UnitGlyph({
   powerCode,
   isSelected,
   isDislodged,
+  isPingRevealed,
   opacity,
 }: {
   x: number;
@@ -252,6 +260,7 @@ function UnitGlyph({
   powerCode: string;
   isSelected: boolean;
   isDislodged?: boolean;
+  isPingRevealed?: boolean;
   opacity: number;
 }) {
   return (
@@ -308,6 +317,23 @@ function UnitGlyph({
       >
         {powerCode[0]}
       </text>
+      {isPingRevealed && (
+        <g transform="translate(0, -15)">
+          <circle cx={0} cy={0} r={5.5} fill="#DC2626" stroke="#05070B" strokeWidth={1.4} />
+          <text
+            x={0}
+            y={0.8}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fill="#FFFFFF"
+            fontSize={8.5}
+            fontWeight={900}
+            fontFamily="JetBrains Mono, ui-monospace, monospace"
+          >
+            !
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -333,6 +359,8 @@ export function LocalProjectionMap({
   highlightedTargetIds,
   previewOrder,
   hideLiveOrders = false,
+  showPingAlerts = true,
+  pingRevealedProvinceIds,
   historicalOrders,
   historicalRetreats,
   onDragBasis,
@@ -759,7 +787,7 @@ export function LocalProjectionMap({
       return {
         orderSegments: [] as Array<{
           key: string;
-          kind: 'hold' | 'convoy' | 'move' | 'support' | 'disband';
+          kind: 'hold' | 'convoy' | 'move' | 'support' | 'disband' | 'ping' | 'bore';
           pathD?: string;
           arrowPoints?: string;
           ringPt?: Vec2;
@@ -772,14 +800,25 @@ export function LocalProjectionMap({
       };
     }
 
-    type Entry = { order: Order; isGhost: boolean; status?: OrderResolutionStatus };
+    type Entry = {
+      order: Order;
+      isGhost: boolean;
+      status?: OrderResolutionStatus;
+      convoyPathProvinceIds?: string[];
+    };
+    const isHistoricalOrdersMode = Boolean(historicalOrders && historicalOrders.length > 0);
     const visibleRealOrders: Order[] = [];
     const entries: Entry[] = [];
 
-    if (historicalOrders && historicalOrders.length > 0) {
+    if (isHistoricalOrdersMode && historicalOrders) {
       for (const rec of historicalOrders) {
         visibleRealOrders.push(rec.order);
-        entries.push({ order: rec.order, isGhost: false, status: rec.status });
+        entries.push({
+          order: rec.order,
+          isGhost: false,
+          status: rec.status,
+          convoyPathProvinceIds: rec.convoyPathProvinceIds,
+        });
       }
     } else if (!historicalRetreats) {
       if (viewState.role === 'gm' && viewState.allOrdersByPower) {
@@ -812,7 +851,7 @@ export function LocalProjectionMap({
 
     const orderSegments: Array<{
       key: string;
-      kind: 'hold' | 'convoy' | 'move' | 'support' | 'disband';
+      kind: 'hold' | 'convoy' | 'move' | 'support' | 'disband' | 'ping' | 'bore';
       pathD?: string;
       arrowPoints?: string;
       ringPt?: Vec2;
@@ -833,17 +872,28 @@ export function LocalProjectionMap({
     const pullStart = 6 * visualScale;
     const pullEnd = 15 * visualScale;
 
-    entries.forEach(({ order, isGhost, status }, idx) => {
+    entries.forEach(({ order, isGhost, status, convoyPathProvinceIds }, idx) => {
       const unit = unitById.get(order.unitId);
       if (!unit) return;
       const originPv = provViewById.get(unit.provinceId);
       if (!originPv || hiddenProvinceIds.has(originPv.province.id)) return;
       const outlineHex = outlineColorForStatus(status);
 
-      if (order.type === 'hold' || order.type === 'convoy') {
+      if (order.type === 'hold' || order.type === 'convoy' || order.type === 'ping') {
         if (layerMode !== 'all' && originPv.province.layer !== layerMode) return;
         if (!withinCapMargin(originPv.province)) return;
         const { pt } = projectPoint2D(originPv.province.centroid);
+        if (order.type === 'ping') {
+          orderSegments.push({
+            key: `ord-${idx}-ping`,
+            kind: 'ping',
+            ringPt: pt,
+            ringRadius: 15 * visualScale,
+            outlineHex: status && status !== 'succeeded' ? '#F87171' : '#22D3EE',
+            isGhost,
+          });
+          return;
+        }
         const isConvoy = order.type === 'convoy';
         orderSegments.push({
           key: `ord-${idx}-${isConvoy ? 'conv' : 'hold'}`,
@@ -872,6 +922,32 @@ export function LocalProjectionMap({
         !withinCapMargin(originPv.province) &&
         !withinCapMargin(targetPv.province)
       ) {
+        return;
+      }
+
+      if (order.type === 'bore') {
+        const existingTunnel = viewState.map.tunnels.find(
+          (t) =>
+            (t.fromProvinceId === originPv.province.id && t.toProvinceId === targetPv.province.id) ||
+            (t.toProvinceId === originPv.province.id && t.fromProvinceId === targetPv.province.id)
+        );
+        const boreOutline =
+          status && status !== 'succeeded' ? '#F87171' : existingTunnel ? '#FB7185' : '#F59E0B';
+        const boreAnchor =
+          existingTunnel?.anchorDirection ??
+          computeOverlapAnchorDirection(originPv.province, targetPv.province);
+        const pOverlap = projectPoint2D(boreAnchor).pt;
+        const segs = sampleGreatCircleSegments(originPv.province.centroid, boreAnchor, 0, 10);
+        const pathD = segs.map((s) => polylineToSvgPath(s)).join(' ');
+        orderSegments.push({
+          key: `ord-${idx}-bore`,
+          kind: 'bore',
+          pathD: pathD || undefined,
+          ringPt: pOverlap,
+          ringRadius: 11 * visualScale,
+          outlineHex: boreOutline,
+          isGhost,
+        });
         return;
       }
 
@@ -956,24 +1032,60 @@ export function LocalProjectionMap({
       }
 
       if (order.type === 'move' && order.viaConvoy) {
-        const preferredCarriers = new Set<string>();
-        for (const e of entries) {
-          if (
-            e.order.type === 'convoy' &&
-            e.order.auxiliaryProvinceId === originPv.province.id &&
-            e.order.targetProvinceId === targetPv.province.id
-          ) {
-            const cu = unitById.get(e.order.unitId);
-            if (cu) preferredCarriers.add(cu.provinceId);
+        let carrierProvs: ProvinceDef[] | null = null;
+        if (isHistoricalOrdersMode) {
+          if (convoyPathProvinceIds !== undefined) {
+            carrierProvs = convoyPathProvinceIds
+              .map((id) => provViewById.get(id)?.province)
+              .filter((p): p is ProvinceDef => Boolean(p));
+          } else {
+            const visibleCarriers: string[] = [];
+            for (const e of entries) {
+              if (
+                e.order.type === 'convoy' &&
+                e.order.auxiliaryProvinceId === originPv.province.id &&
+                e.order.targetProvinceId === targetPv.province.id
+              ) {
+                const cu = unitById.get(e.order.unitId);
+                if (cu) visibleCarriers.push(cu.provinceId);
+              }
+            }
+            carrierProvs = orderVisibleConvoyWaypoints(
+              originPv.province.id,
+              targetPv.province.id,
+              visibleCarriers,
+              viewState.map
+            );
           }
+        } else {
+          const preferredCarriers = new Set<string>();
+          for (const e of entries) {
+            if (
+              e.order.type === 'convoy' &&
+              e.order.auxiliaryProvinceId === originPv.province.id &&
+              e.order.targetProvinceId === targetPv.province.id
+            ) {
+              const cu = unitById.get(e.order.unitId);
+              if (cu) preferredCarriers.add(cu.provinceId);
+            }
+          }
+          carrierProvs =
+            viewState.role === 'gm'
+              ? findAnyConvoyPath(
+                  originPv.province.id,
+                  targetPv.province.id,
+                  viewState.units,
+                  viewState.map,
+                  preferredCarriers
+                )
+              : findLivePreviewConvoyPath(
+                  unit,
+                  targetPv.province.id,
+                  viewState.units,
+                  viewState.map,
+                  preferredCarriers
+                );
         }
-        const carrierProvs = findFriendlyConvoyPath(
-          unit,
-          targetPv.province.id,
-          viewState.units,
-          viewState.map,
-          preferredCarriers
-        );
         if (carrierProvs && carrierProvs.length > 0) {
           const waypoints = [originPv.province, ...carrierProvs, targetPv.province];
           const allSegments: Vec2[][] = [];
@@ -1142,13 +1254,29 @@ export function LocalProjectionMap({
             if (cu) preferred.add(cu.provinceId);
           }
         }
-        const carrierProvs = findAnyConvoyPath(
-          auxPv.province.id,
-          targetPv.province.id,
-          viewState.units,
-          viewState.map,
-          preferred
-        );
+        const carrierProvs = isHistoricalOrdersMode
+          ? orderVisibleConvoyWaypoints(
+              auxPv.province.id,
+              targetPv.province.id,
+              Array.from(preferred),
+              viewState.map
+            )
+          : viewState.role === 'gm'
+            ? findAnyConvoyPath(
+                auxPv.province.id,
+                targetPv.province.id,
+                viewState.units,
+                viewState.map,
+                preferred
+              )
+            : findLivePreviewConvoyPathForRoute(
+                auxPv.province.id,
+                targetPv.province.id,
+                viewState.viewerPowerId ?? undefined,
+                viewState.units,
+                viewState.map,
+                preferred
+              );
         if (carrierProvs && carrierProvs.length > 0) {
           const waypoints = [auxPv.province, ...carrierProvs, targetPv.province];
           const allSegments: Vec2[][] = [];
@@ -1395,9 +1523,7 @@ export function LocalProjectionMap({
       const toPv = provViewById.get(t.toProvinceId);
       if (!fromPv || !toPv) return false;
       if (isEqualEarth) return true;
-      const a1 = angularDistance(fromPv.province.centroid, cameraBasis.dir);
-      const a2 = angularDistance(toPv.province.centroid, cameraBasis.dir);
-      return a1 <= ANGULAR_RADIUS_RAD || a2 <= ANGULAR_RADIUS_RAD;
+      return angularDistance(t.anchorDirection, cameraBasis.dir) <= ANGULAR_RADIUS_RAD;
     });
   }, [
     showTunnels,
@@ -1723,45 +1849,32 @@ export function LocalProjectionMap({
             );
           })}
 
-          {/* Vertical Tunnels inside view */}
+          {/* Vertical Tunnels centered in the overlap of connected provinces */}
           {visibleTunnels.length > 0 && (
             <g pointerEvents="none">
               {visibleTunnels.map((t) => {
-                const fromPv = provViewById.get(t.fromProvinceId);
-                const toPv = provViewById.get(t.toProvinceId);
-                if (!fromPv || !toPv) return null;
-                const pA = projectPoint2D(fromPv.province.centroid).pt;
-                const pB = projectPoint2D(toPv.province.centroid).pt;
-                const crossesSeam =
-                  isEqualEarth &&
-                  Math.abs(
-                    Math.atan2(fromPv.province.centroid.x, fromPv.province.centroid.z) -
-                      Math.atan2(toPv.province.centroid.x, toPv.province.centroid.z)
-                  ) > Math.PI;
+                const { pt, inView } = projectPoint2D(t.anchorDirection);
+                if (!inView) return null;
                 const isSurfaceTunnel = t.fromLayer === 'surface' || t.toLayer === 'surface';
                 const tunnelColor = isSurfaceTunnel ? '#FBBF24' : '#22D3EE';
                 return (
-                  <g key={t.id} opacity={0.9}>
-                    {!crossesSeam && (
-                      <line
-                        x1={pA.x}
-                        y1={pA.y}
-                        x2={pB.x}
-                        y2={pB.y}
-                        stroke={tunnelColor}
-                        strokeWidth={1.6 * visualScale}
-                        strokeDasharray="3 2"
-                      />
-                    )}
+                  <g key={t.id} opacity={0.95}>
                     <circle
-                      cx={pA.x}
-                      cy={pA.y}
-                      r={4.2 * visualScale}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={5.8 * visualScale}
                       fill="#070B10"
-                      stroke={tunnelColor}
-                      strokeWidth={1.5 * visualScale}
+                      fillOpacity={0.92}
                     />
-                    <circle cx={pB.x} cy={pB.y} r={3.4 * visualScale} fill={tunnelColor} />
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={4.6 * visualScale}
+                      fill="none"
+                      stroke={tunnelColor}
+                      strokeWidth={1.6 * visualScale}
+                    />
+                    <circle cx={pt.x} cy={pt.y} r={2.1 * visualScale} fill={tunnelColor} />
                   </g>
                 );
               })}
@@ -1770,62 +1883,74 @@ export function LocalProjectionMap({
 
           {/* Units & Dislodged Units */}
           <g pointerEvents="none">
-            {visibleLayers.map((lid) => {
-              const isAboveFocus = layerMode === 'all' && LAYER_RANK[lid] > activeRank;
-              const unitOp = isAboveFocus ? 0.35 : 0.98;
-              return projectedByLayer[lid].map(({ pv, centroid2D }) => {
-                if (pv.fogged) return null;
-                if (
-                  !isEqualEarth &&
-                  angularDistance(pv.province.centroid, cameraBasis.dir) > ANGULAR_RADIUS_RAD
-                ) {
-                  return null;
-                }
-                const unitsHere = unitByProvId.get(pv.province.id) ?? [];
-                return unitsHere.map((u, idx) => {
-                  const power = powerById.get(u.powerId);
-                  if (!power) return null;
-                  return (
-                    <UnitGlyph
-                      key={u.id}
-                      x={centroid2D.x + idx * 9 * visualScale}
-                      y={centroid2D.y - 3 * visualScale}
-                      scale={visualScale}
-                      unitType={u.type}
-                      color={power.color}
-                      powerCode={power.code}
-                      isSelected={selectedUnitId === u.id}
-                      opacity={unitOp}
-                    />
-                  );
-                });
-              });
-            })}
-
-            {(viewState.dislodgedUnits ?? []).map((d) => {
-              const pv = provViewById.get(d.dislodgedFromProvinceId);
-              if (!pv || pv.fogged || hiddenProvinceIds.has(pv.province.id)) return null;
-              if (layerMode !== 'all' && pv.province.layer !== layerMode) return null;
-              const { pt, inView } = projectPoint2D(pv.province.centroid);
-              if (!inView) return null;
-              const power = powerById.get(d.unit.powerId);
-              if (!power) return null;
-              const isAboveFocus = layerMode === 'all' && LAYER_RANK[pv.province.layer] > activeRank;
-              return (
-                <UnitGlyph
-                  key={`disl-${d.unit.id}`}
-                  x={pt.x + 11 * visualScale}
-                  y={pt.y + 6 * visualScale}
-                  scale={visualScale}
-                  unitType={d.unit.type}
-                  color={power.color}
-                  powerCode={power.code}
-                  isSelected={selectedUnitId === d.unit.id}
-                  isDislodged
-                  opacity={isAboveFocus ? 0.35 : 0.98}
-                />
+            {(() => {
+              const pingSet = new Set(
+                showPingAlerts ? pingRevealedProvinceIds ?? viewState.pingRevealedProvinceIds ?? [] : []
               );
-            })}
+              return (
+                <>
+                  {visibleLayers.map((lid) => {
+                    const isAboveFocus = layerMode === 'all' && LAYER_RANK[lid] > activeRank;
+                    const unitOp = isAboveFocus ? 0.35 : 0.98;
+                    return projectedByLayer[lid].map(({ pv, centroid2D }) => {
+                      if (pv.fogged) return null;
+                      if (
+                        !isEqualEarth &&
+                        angularDistance(pv.province.centroid, cameraBasis.dir) > ANGULAR_RADIUS_RAD
+                      ) {
+                        return null;
+                      }
+                      const unitsHere = unitByProvId.get(pv.province.id) ?? [];
+                      return unitsHere.map((u, idx) => {
+                        const power = powerById.get(u.powerId);
+                        if (!power) return null;
+                        return (
+                          <UnitGlyph
+                            key={u.id}
+                            x={centroid2D.x + idx * 9 * visualScale}
+                            y={centroid2D.y - 3 * visualScale}
+                            scale={visualScale}
+                            unitType={u.type}
+                            color={power.color}
+                            powerCode={power.code}
+                            isSelected={selectedUnitId === u.id}
+                            isPingRevealed={pingSet.has(pv.province.id)}
+                            opacity={unitOp}
+                          />
+                        );
+                      });
+                    });
+                  })}
+
+                  {(viewState.dislodgedUnits ?? []).map((d) => {
+                    const pv = provViewById.get(d.dislodgedFromProvinceId);
+                    if (!pv || pv.fogged || hiddenProvinceIds.has(pv.province.id)) return null;
+                    if (layerMode !== 'all' && pv.province.layer !== layerMode) return null;
+                    const { pt, inView } = projectPoint2D(pv.province.centroid);
+                    if (!inView) return null;
+                    const power = powerById.get(d.unit.powerId);
+                    if (!power) return null;
+                    const isAboveFocus =
+                      layerMode === 'all' && LAYER_RANK[pv.province.layer] > activeRank;
+                    return (
+                      <UnitGlyph
+                        key={`disl-${d.unit.id}`}
+                        x={pt.x + 11 * visualScale}
+                        y={pt.y + 6 * visualScale}
+                        scale={visualScale}
+                        unitType={d.unit.type}
+                        color={power.color}
+                        powerCode={power.code}
+                        isSelected={selectedUnitId === d.unit.id}
+                        isDislodged
+                        isPingRevealed={pingSet.has(pv.province.id)}
+                        opacity={isAboveFocus ? 0.35 : 0.98}
+                      />
+                    );
+                  })}
+                </>
+              );
+            })()}
           </g>
 
           {/* Province Abbreviation Labels on Active Depth Layer */}
@@ -1921,6 +2046,75 @@ export function LocalProjectionMap({
                       strokeWidth={2.2 * visualScale}
                       strokeLinejoin="round"
                     />
+                  </g>
+                );
+              }
+              if (seg.kind === 'ping' && seg.ringPt) {
+                const rInner = (seg.ringRadius ?? 15 * visualScale) * 0.88;
+                const rOuter = (seg.ringRadius ?? 15 * visualScale) * 1.28;
+                return (
+                  <g key={seg.key} opacity={op}>
+                    <circle
+                      cx={seg.ringPt.x}
+                      cy={seg.ringPt.y - 3 * visualScale}
+                      r={rInner}
+                      fill="none"
+                      stroke={seg.outlineHex}
+                      strokeWidth={3.6 * visualScale}
+                    />
+                    <circle
+                      cx={seg.ringPt.x}
+                      cy={seg.ringPt.y - 3 * visualScale}
+                      r={rInner}
+                      fill="none"
+                      stroke={ORDER_CORE_HEX}
+                      strokeWidth={1.4 * visualScale}
+                    />
+                    <circle
+                      cx={seg.ringPt.x}
+                      cy={seg.ringPt.y - 3 * visualScale}
+                      r={rOuter}
+                      fill="none"
+                      stroke={seg.outlineHex}
+                      strokeWidth={2.4 * visualScale}
+                      strokeDasharray={`${4 * visualScale} ${3 * visualScale}`}
+                    />
+                  </g>
+                );
+              }
+              if (seg.kind === 'bore') {
+                return (
+                  <g key={seg.key} opacity={op}>
+                    {seg.pathD && (
+                      <>
+                        <path
+                          d={seg.pathD}
+                          fill="none"
+                          stroke={seg.outlineHex}
+                          strokeWidth={4.8 * visualScale}
+                          strokeDasharray={`${4 * visualScale} ${3 * visualScale}`}
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d={seg.pathD}
+                          fill="none"
+                          stroke={ORDER_CORE_HEX}
+                          strokeWidth={1.9 * visualScale}
+                          strokeDasharray={`${4 * visualScale} ${3 * visualScale}`}
+                          strokeLinecap="round"
+                        />
+                      </>
+                    )}
+                    {seg.ringPt && (
+                      <circle
+                        cx={seg.ringPt.x}
+                        cy={seg.ringPt.y}
+                        r={seg.ringRadius ?? 11 * visualScale}
+                        fill="none"
+                        stroke={seg.outlineHex}
+                        strokeWidth={3.2 * visualScale}
+                      />
+                    )}
                   </g>
                 );
               }

@@ -1,6 +1,11 @@
 import {
+  computeOverlapAnchorDirection,
+  doSphericalCellsOverlap,
+} from './europaMap.ts';
+import {
   canUnitConvoy,
   canUnitOccupyProvince,
+  canUnitSupportInto,
 } from './rules.ts';
 import type {
   BuildOrder,
@@ -12,6 +17,7 @@ import type {
   ResolvedOrderRecord,
   ResolvedRetreatRecord,
   RetreatOrder,
+  TunnelLink,
   UnitState,
   UnitType,
 } from './types.ts';
@@ -29,6 +35,8 @@ export interface OrdersAdjudicationResult {
   contestedProvinceIds: string[];
   resolvedOrders: ResolvedOrderRecord[];
   resolutionLog: string[];
+  nextTunnels: TunnelLink[];
+  successfulPingOriginIdsByPower: Record<string, string[]>;
 }
 
 export interface RetreatsAdjudicationInput {
@@ -51,7 +59,6 @@ export interface BuildsAdjudicationInput {
   turnLabel: string;
   units: UnitState[];
   ownership: Record<string, string | null>;
-  homeProvincesByPower: Record<string, string[]>;
   buildOrdersByPower: Record<string, Record<string, BuildOrder>>;
   civilDisorderByPower: Record<string, boolean>;
   powerIds: string[];
@@ -86,6 +93,19 @@ type NormOrder =
       kind: 'convoy';
       unit: UnitState;
       armyOriginId: string;
+      targetId: string;
+      rawOrder: Order;
+      valid: boolean;
+    }
+  | {
+      kind: 'ping';
+      unit: UnitState;
+      rawOrder: Order;
+      valid: boolean;
+    }
+  | {
+      kind: 'bore';
+      unit: UnitState;
       targetId: string;
       rawOrder: Order;
       valid: boolean;
@@ -185,8 +205,7 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
         supportedCanReachTarget &&
         supportedUnit!.id !== u.id &&
         targetId !== u.provinceId &&
-        canUnitOccupyProvince(u.type, dest!) &&
-        isDirectAdjacent(prov, targetId);
+        canUnitSupportInto(u.type, prov, supportedUnit!.type, dest!);
 
       if (legalSupport) {
         normByUnitId.set(u.id, {
@@ -216,13 +235,56 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
         armyUnit!.type === 'army' &&
         Boolean(dest) &&
         canUnitOccupyProvince('army', dest!) &&
-        targetId !== armyOriginId;
+        targetId !== armyOriginId &&
+        targetId !== u.provinceId;
 
       if (legalConvoy) {
         normByUnitId.set(u.id, {
           kind: 'convoy',
           unit: u,
           armyOriginId,
+          targetId,
+          rawOrder: raw,
+          valid: true,
+        });
+      } else {
+        normByUnitId.set(u.id, {
+          kind: 'hold',
+          unit: u,
+          rawOrder: raw,
+          valid: false,
+        });
+      }
+    } else if (raw.type === 'ping') {
+      const legalPing = u.type === 'submarine' && prov.layer === 'ocean';
+      if (legalPing) {
+        normByUnitId.set(u.id, {
+          kind: 'ping',
+          unit: u,
+          rawOrder: raw,
+          valid: true,
+        });
+      } else {
+        normByUnitId.set(u.id, {
+          kind: 'hold',
+          unit: u,
+          rawOrder: raw,
+          valid: false,
+        });
+      }
+    } else if (raw.type === 'bore') {
+      const targetId = raw.targetProvinceId ?? '';
+      const dest = provById.get(targetId);
+      const legalBore =
+        u.type === 'cruiser' &&
+        prov.layer === 'surface' &&
+        Boolean(dest) &&
+        dest!.layer === 'caves' &&
+        doSphericalCellsOverlap(prov, dest!);
+      if (legalBore) {
+        normByUnitId.set(u.id, {
+          kind: 'bore',
+          unit: u,
           targetId,
           rawOrder: raw,
           valid: true,
@@ -274,13 +336,16 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
     resolutionMap.set(u.id, false);
   }
 
-  function hasConvoyPath(armyOriginId: string, targetId: string): boolean {
+  function findShortestActiveConvoyPath(
+    armyOriginId: string,
+    targetId: string
+  ): string[] | undefined {
     const routeKey = `${armyOriginId}->${targetId}`;
     const carriers = convoysByRoute.get(routeKey) ?? [];
-    if (carriers.length === 0) return false;
+    if (carriers.length === 0) return undefined;
 
     const origin = provById.get(armyOriginId);
-    if (!origin) return false;
+    if (!origin) return undefined;
 
     const activeCarrierByProv = new Map<string, Extract<NormOrder, { kind: 'convoy' }>>();
     for (const c of carriers) {
@@ -289,13 +354,13 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
         activeCarrierByProv.set(c.unit.provinceId, c);
       }
     }
-    if (activeCarrierByProv.size === 0) return false;
+    if (activeCarrierByProv.size === 0) return undefined;
 
-    const visited = new Set<string>();
+    const parent = new Map<string, string | null>();
     const queue: string[] = [];
     for (const adj of [...origin.neighbors, ...origin.tunnelsTo]) {
-      if (activeCarrierByProv.has(adj) && !visited.has(adj)) {
-        visited.add(adj);
+      if (activeCarrierByProv.has(adj) && !parent.has(adj)) {
+        parent.set(adj, null);
         queue.push(adj);
       }
     }
@@ -305,17 +370,28 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
       const currProv = provById.get(currProvId);
       if (!currProv) continue;
       if (isDirectAdjacent(currProv, targetId)) {
-        return true;
+        const chain: string[] = [];
+        let trace: string | null = currProvId;
+        while (trace) {
+          chain.push(trace);
+          trace = parent.get(trace) ?? null;
+        }
+        chain.reverse();
+        return chain;
       }
       for (const nextId of [...currProv.neighbors, ...currProv.tunnelsTo]) {
-        if (activeCarrierByProv.has(nextId) && !visited.has(nextId)) {
-          visited.add(nextId);
+        if (activeCarrierByProv.has(nextId) && !parent.has(nextId)) {
+          parent.set(nextId, currProvId);
           queue.push(nextId);
         }
       }
     }
 
-    return false;
+    return undefined;
+  }
+
+  function hasConvoyPath(armyOriginId: string, targetId: string): boolean {
+    return Boolean(findShortestActiveConvoyPath(armyOriginId, targetId));
   }
 
   function hasMovePath(moveOrd: Extract<NormOrder, { kind: 'move' }>): boolean {
@@ -408,6 +484,18 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
       for (const atk of incoming) {
         if (atk.unit.powerId === ord.unit.powerId) continue;
         if (atk.unit.provinceId === ord.targetId) continue;
+        if (hasMovePath(atk)) return false;
+      }
+      return true;
+    }
+
+    if (ord.kind === 'ping' || ord.kind === 'bore') {
+      // Ping and Bore hold position (strength 1 + hold support) and are cut by any valid foreign attack or dislodgement
+      if (isUnitDislodged(unitId)) return false;
+
+      const incoming = movesByTarget.get(ord.unit.provinceId) ?? [];
+      for (const atk of incoming) {
+        if (atk.unit.powerId === ord.unit.powerId) continue;
         if (hasMovePath(atk)) return false;
       }
       return true;
@@ -616,6 +704,12 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
     }
   }
 
+  const nextTunnels: TunnelLink[] = map.tunnels.map((t) => ({
+    ...t,
+    anchorDirection: { ...t.anchorDirection },
+  }));
+  const successfulPingOriginIdsByPower: Record<string, string[]> = {};
+
   for (const u of units) {
     const ord = normByUnitId.get(u.id)!;
     const origProv = provById.get(u.provinceId);
@@ -624,6 +718,10 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
 
     if (ord.kind === 'move') {
       const destCode = provById.get(ord.targetId)?.code ?? ord.targetId;
+      const convoyPathProvinceIds =
+        ord.viaConvoy && !forcedFailIds.has(u.id)
+          ? findShortestActiveConvoyPath(u.provinceId, ord.targetId)
+          : undefined;
       if (succeeded) {
         nextUnits.push({ ...u, provinceId: ord.targetId });
         resolvedOrders.push({
@@ -631,6 +729,7 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
           originProvinceId: u.provinceId,
           order: ord.rawOrder,
           status: 'succeeded',
+          ...(convoyPathProvinceIds ? { convoyPathProvinceIds } : {}),
         });
         resolutionLog.push(`MOVE ${origCode} → ${destCode} succeeded.`);
       } else {
@@ -649,6 +748,7 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
             order: ord.rawOrder,
             status: 'dislodged',
             note: `Bounced and dislodged from ${origCode}`,
+            ...(convoyPathProvinceIds ? { convoyPathProvinceIds } : {}),
           });
           resolutionLog.push(`MOVE ${origCode} → ${destCode} bounced; unit DISLODGED.`);
         } else {
@@ -663,6 +763,7 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
               : !hasMovePath(ord)
               ? 'Convoy route disrupted'
               : 'Bounced',
+            ...(convoyPathProvinceIds ? { convoyPathProvinceIds } : {}),
           });
           resolutionLog.push(`MOVE ${origCode} → ${destCode} bounced.`);
         }
@@ -731,6 +832,117 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
           status: forcedFailIds.has(u.id) ? 'failed' : 'succeeded',
         });
       }
+    } else if (ord.kind === 'ping') {
+      const incomingWinner = winningMoverIntoProv.get(u.provinceId);
+      if (incomingWinner) {
+        dislodgedUnits.push({
+          unit: { ...u },
+          dislodgedFromProvinceId: u.provinceId,
+          attackerOriginProvinceId: incomingWinner.viaConvoy
+            ? null
+            : incomingWinner.unit.provinceId,
+        });
+        resolvedOrders.push({
+          powerId: u.powerId,
+          originProvinceId: u.provinceId,
+          order: ord.rawOrder,
+          status: 'dislodged',
+          note: 'Sonar ping cut and Submarine dislodged',
+        });
+        resolutionLog.push(`PING ${origCode} cut & Submarine DISLODGED.`);
+      } else if (!succeeded) {
+        nextUnits.push({ ...u });
+        resolvedOrders.push({
+          powerId: u.powerId,
+          originProvinceId: u.provinceId,
+          order: ord.rawOrder,
+          status: 'cut',
+          note: 'Sonar ping cut by attack',
+        });
+        resolutionLog.push(`PING ${origCode} cut by attack.`);
+      } else {
+        nextUnits.push({ ...u });
+        if (!successfulPingOriginIdsByPower[u.powerId]) {
+          successfulPingOriginIdsByPower[u.powerId] = [];
+        }
+        successfulPingOriginIdsByPower[u.powerId].push(u.provinceId);
+        resolvedOrders.push({
+          powerId: u.powerId,
+          originProvinceId: u.provinceId,
+          order: ord.rawOrder,
+          status: 'succeeded',
+          note: `Sonar sweep active across 1-province radius & Ice Caves above ${origCode}`,
+        });
+        resolutionLog.push(`PING ${origCode} succeeded (1-province radius & Caves above ${origCode} swept).`);
+      }
+    } else if (ord.kind === 'bore') {
+      const destProv = provById.get(ord.targetId);
+      const destCode = destProv?.code ?? ord.targetId;
+      const incomingWinner = winningMoverIntoProv.get(u.provinceId);
+      if (incomingWinner) {
+        dislodgedUnits.push({
+          unit: { ...u },
+          dislodgedFromProvinceId: u.provinceId,
+          attackerOriginProvinceId: incomingWinner.viaConvoy
+            ? null
+            : incomingWinner.unit.provinceId,
+        });
+        resolvedOrders.push({
+          powerId: u.powerId,
+          originProvinceId: u.provinceId,
+          order: ord.rawOrder,
+          status: 'dislodged',
+          note: 'Bore operation cut and Cruiser dislodged',
+        });
+        resolutionLog.push(`BORE ${origCode} ↔ ${destCode} cut & Cruiser DISLODGED.`);
+      } else if (!succeeded) {
+        nextUnits.push({ ...u });
+        resolvedOrders.push({
+          powerId: u.powerId,
+          originProvinceId: u.provinceId,
+          order: ord.rawOrder,
+          status: 'cut',
+          note: 'Bore operation cut by attack',
+        });
+        resolutionLog.push(`BORE ${origCode} ↔ ${destCode} cut by attack.`);
+      } else {
+        nextUnits.push({ ...u });
+        const existingIdx = nextTunnels.findIndex(
+          (t) =>
+            (t.fromProvinceId === u.provinceId && t.toProvinceId === ord.targetId) ||
+            (t.fromProvinceId === ord.targetId && t.toProvinceId === u.provinceId)
+        );
+        if (existingIdx >= 0) {
+          nextTunnels.splice(existingIdx, 1);
+          resolvedOrders.push({
+            powerId: u.powerId,
+            originProvinceId: u.provinceId,
+            order: ord.rawOrder,
+            status: 'succeeded',
+            note: `Filled tunnel ${origCode} ↕ ${destCode}`,
+          });
+          resolutionLog.push(`FILL ${origCode} ↕ ${destCode} succeeded — vertical tunnel sealed.`);
+        } else if (origProv && destProv) {
+          const anchorDirection = computeOverlapAnchorDirection(origProv, destProv);
+          nextTunnels.push({
+            id: `tun-bore-${origProv.code.toLowerCase()}-${destProv.code.toLowerCase()}-${Date.now()}`,
+            fromProvinceId: origProv.id,
+            toProvinceId: destProv.id,
+            fromLayer: 'surface',
+            toLayer: 'caves',
+            anchorDirection,
+            label: `${origCode} ↕ ${destCode}`,
+          });
+          resolvedOrders.push({
+            powerId: u.powerId,
+            originProvinceId: u.provinceId,
+            order: ord.rawOrder,
+            status: 'succeeded',
+            note: `Bored new tunnel ${origCode} ↕ ${destCode}`,
+          });
+          resolutionLog.push(`BORE ${origCode} ↕ ${destCode} succeeded — vertical tunnel opened.`);
+        }
+      }
     } else {
       // HOLD (or invalid downgraded to hold)
       const incomingWinner = winningMoverIntoProv.get(u.provinceId);
@@ -770,6 +982,8 @@ export function adjudicateOrdersPhase(input: OrdersAdjudicationInput): OrdersAdj
     contestedProvinceIds: Array.from(contestedSet),
     resolvedOrders,
     resolutionLog,
+    nextTunnels,
+    successfulPingOriginIdsByPower,
   };
 }
 
@@ -887,22 +1101,23 @@ export function updateSupplyOwnershipAfterFall(
 }
 
 /**
- * Computes BFS hop distance from each province to the nearest Home Supply Center of `powerId`
- * for DATC Civil Disorder / involuntary disband distance ordering.
+ * Computes BFS hop distance from each province to the nearest owned Supply Center of `powerId`
+ * for DATC Civil Disorder / involuntary disband distance ordering under Build Anywhere rules.
  */
-function computeDistanceToHomeScs(
+function computeDistanceToOwnedScs(
   powerId: string,
-  homeProvinceIds: string[],
+  ownership: Record<string, string | null>,
   map: EuropaMap
 ): Map<string, number> {
   const provById = new Map(map.provinces.map((p) => [p.id, p]));
   const dist = new Map<string, number>();
   const queue: string[] = [];
 
-  for (const hId of homeProvinceIds) {
-    if (provById.has(hId) && !dist.has(hId)) {
-      dist.set(hId, 0);
-      queue.push(hId);
+  for (const [provId, owner] of Object.entries(ownership)) {
+    const prov = provById.get(provId);
+    if (owner === powerId && prov?.isSupplyCenter && !dist.has(provId)) {
+      dist.set(provId, 0);
+      queue.push(provId);
     }
   }
 
@@ -919,7 +1134,6 @@ function computeDistanceToHomeScs(
     }
   }
 
-  void powerId;
   return dist;
 }
 
@@ -930,10 +1144,10 @@ const DISBAND_TYPE_PRIORITY: Record<UnitType, number> = {
 };
 
 /**
- * DATC Winter / Build Phase Adjudicator:
- * - Positive delta: builds valid units on unoccupied owned Home SCs; missing slots are waived.
+ * DATC Winter / Build Phase Adjudicator (Build Anywhere):
+ * - Positive delta: builds valid units on any unoccupied owned SC; missing slots are waived.
  * - Negative delta: executes staged disbands, then auto-disbands remaining excess units by
- *   DATC Civil Disorder distance rule (farthest from home SCs, then Fleet/Sub/Cruiser before Army, then alphabetical code).
+ *   DATC Civil Disorder distance rule (farthest from owned SCs, then Sub/Cruiser before Army, then alphabetical code).
  */
 export function adjudicateBuildPhase(input: BuildsAdjudicationInput): BuildsAdjudicationResult {
   const {
@@ -941,7 +1155,6 @@ export function adjudicateBuildPhase(input: BuildsAdjudicationInput): BuildsAdju
     turnLabel,
     units,
     ownership,
-    homeProvincesByPower,
     buildOrdersByPower,
     powerIds,
     nextUnitId,
@@ -960,8 +1173,6 @@ export function adjudicateBuildPhase(input: BuildsAdjudicationInput): BuildsAdju
     const delta = supplyCount - powerUnits.length;
     if (delta === 0) continue;
 
-    const homeIds = homeProvincesByPower[powerId] ?? [];
-    const homeSet = new Set(homeIds);
     const staged = buildOrdersByPower[powerId] ?? {};
 
     if (delta > 0) {
@@ -974,7 +1185,6 @@ export function adjudicateBuildPhase(input: BuildsAdjudicationInput): BuildsAdju
           if (
             prov &&
             prov.isSupplyCenter &&
-            homeSet.has(prov.id) &&
             ownership[prov.id] === powerId &&
             !occupied &&
             canUnitOccupyProvince(ord.unitType, prov)
@@ -1026,8 +1236,8 @@ export function adjudicateBuildPhase(input: BuildsAdjudicationInput): BuildsAdju
 
       needDisbands -= disbandedIds.size;
       if (needDisbands > 0) {
-        // DATC Civil Disorder / NMR auto-disband: farthest from Home SCs first
-        const distMap = computeDistanceToHomeScs(powerId, homeIds, map);
+        // DATC Civil Disorder / NMR auto-disband: farthest from owned SCs first
+        const distMap = computeDistanceToOwnedScs(powerId, ownership, map);
         const remaining = nextUnits
           .filter((u) => u.powerId === powerId && !disbandedIds.has(u.id))
           .sort((a, b) => {

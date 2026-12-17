@@ -19,6 +19,8 @@ export function LobbyScreen({
   const [roomCode, setRoomCode] = useState(createdCredentials?.roomCode ?? '');
   const [passcode, setPasscode] = useState('');
   const [newRoomName, setNewRoomName] = useState('Operation Europa');
+  const [ordersDeadlineDays, setOrdersDeadlineDays] = useState(3);
+  const [retreatBuildDeadlineDays, setRetreatBuildDeadlineDays] = useState(3);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -58,7 +60,11 @@ export function LobbyScreen({
       const res = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomName: newRoomName }),
+        body: JSON.stringify({
+          roomName: newRoomName,
+          ordersDeadlineHours: Math.max(1, Math.round(ordersDeadlineDays * 24)),
+          retreatBuildDeadlineHours: Math.max(1, Math.round(retreatBuildDeadlineDays * 24)),
+        }),
       });
       const data = (await res.json()) as RoomCredentialsPayload;
       if (!res.ok) {
@@ -213,6 +219,43 @@ export function LobbyScreen({
                     />
                   </div>
 
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Orders Timer (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min={0.5}
+                        max={30}
+                        step={0.5}
+                        value={ordersDeadlineDays}
+                        onChange={(e) =>
+                          setOrdersDeadlineDays(Math.max(0.5, Math.min(30, Number(e.target.value) || 3)))
+                        }
+                        className="w-full px-3 py-2 bg-[#070B10] border border-slate-700/80 rounded-md font-mono text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Retreats / Builds (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min={0.5}
+                        max={30}
+                        step={0.5}
+                        value={retreatBuildDeadlineDays}
+                        onChange={(e) =>
+                          setRetreatBuildDeadlineDays(
+                            Math.max(0.5, Math.min(30, Number(e.target.value) || 3))
+                          )
+                        }
+                        className="w-full px-3 py-2 bg-[#070B10] border border-slate-700/80 rounded-md font-mono text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={loading}
@@ -358,32 +401,32 @@ export function LobbyScreen({
                   <div className="space-y-4 text-xs text-slate-300">
                     <div className="p-3.5 bg-[#070B10] border border-slate-800/80 rounded-md">
                       <div className="font-semibold text-sky-300 mb-1">
-                        01. Layer Vision & Fog of War
+                        01. Fog of War &amp; Sonar Ping [P]
                       </div>
                       <p className="text-slate-400 leading-relaxed">
-                        Map geometry, terrain, and tunnels are public across all three layers for planning and prediction. Surface units are visible to everyone; Ice Cave and Subsurface Ocean units are visible only within friendly unit occupation or adjacency.
+                        Surface forces are public; Ice Caves use 1-hop sensors around friendly units and owned Supply Centers; Oceans have zero passive visibility. Ocean Submarines can Ping to reveal post-move results within 1 province plus Ice Caves directly above the pinging unit (spotted units receive a red ! alert).
                       </p>
                     </div>
                     <div className="p-3.5 bg-[#070B10] border border-slate-800/80 rounded-md">
                       <div className="font-semibold text-amber-300 mb-1">
-                        02. Unit Traversal &amp; Convoys
+                        02. 4 Starting Units · Bore/Fill [B] · Convoys
                       </div>
                       <p className="text-slate-400 leading-relaxed">
-                        Armies operate on Surface ice and Ice Caves. Cruisers are Surface-only land units. Submarines patrol the Subsurface Ocean and ocean-linked flooded caverns. Cruisers and Submarines may convoy Armies.
+                        Each power opens with 4 units across 60 Supply Centers (31 to win; Build Anywhere): Surface Cruiser &amp; Army, Cave Army, and Flooded-Cavern Submarine. Cruisers may Bore or Fill vertical tunnels into overlapping Caves below.
                       </p>
                     </div>
                     <div className="p-3.5 bg-[#070B10] border border-slate-800/80 rounded-md">
                       <div className="font-semibold text-emerald-300 mb-1">
-                        03. Dual-Mode Order Staging
+                        03. Phase Timers &amp; NMR Rules
                       </div>
                       <p className="text-slate-400 leading-relaxed">
-                        Click provinces directly on the rotatable 3D concentric globe or choose from the side dropdown listing every legal Hold, Move, Support, and Convoy order.
+                        Configurable timers (3d default) auto-adjudicate unless a power enters 0 orders (NMR → 24h grace; 3 accumulated NMRs pauses). Partial orders default remaining units to Hold with no NMR.
                       </p>
                     </div>
                   </div>
                 </div>
                 <div className="text-xs text-slate-500">
-                  Server-enforced session isolation · Ready for custom Diplomacy adjudicator hook
+                  Server-enforced session isolation · Persistent turn archive &amp; deadline engine
                 </div>
               </div>
             )}
