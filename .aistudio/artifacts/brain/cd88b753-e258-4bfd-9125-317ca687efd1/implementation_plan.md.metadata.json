@@ -1,6 +1,0 @@
-{
-  "summary":  "Implementation plan for adding an Equal Earth whole-globe 2D projection mode (default 1.5x zoom, wheel zoom out to 1.0x, flat drag panning, antimeridian polygon/arc splitting, and Ctrl+Click 2D/3D sync) alongside a polar-stable, viewing-angle-synced Azimuthal 2D projection, with a Local / Equal Earth switcher in both the sidebar header and fullscreen 2D overlay.",
-  "updatedAt":  "2026-12-16T15:54:52.881217848Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

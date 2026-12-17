@@ -1,6 +1,0 @@
-{
-  "summary":  "Revised implementation plan: optimize 2D/3D panning performance during historical snapshot viewing by memoizing order trajectory computations and debouncing map pan/drag updates.",
-  "updatedAt":  "2026-12-16T23:19:30.126063271Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}
