@@ -1,0 +1,6 @@
+{
+  "name": "Europa Sub-Crustal Command",
+  "description": "Three-tiered spherical Diplomacy variant on Europa with unit-level Fog of War, Game Master view, and dual-mode order entry.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

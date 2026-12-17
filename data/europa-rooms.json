@@ -1,0 +1,4122 @@
+[
+  {
+    "roomCode": "BD9WFY",
+    "roomName": "Operation Europa",
+    "createdAt": "2026-12-15T17:05:10.028Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "e6b4cbf8f20326ca881cbf3be51ddd59:55c27ea9f5a200be0acdcc3234f33410a984eb482649647834cdcffb7d60fded",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "aa32c09e583daddd5ae9364a2e33a9a5:d1e88b6ce2d124c5e17f271f95af59061ca40c9745e74e8f0819f00ad045b9dd"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "f6314bc9ded1ba5d1e8551cda1585e9a:5d18b6db1d2f5c300dfd5e1e294cea58c327694fb56af94dc9e6199077dc6e8b"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "175a8ae7797c80aec77c30d1aadaff1e:ecaae3c2d13e55f2db738af7e9a2633fac3e33c7508363e6452128aeaced8670"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "b9eb5669614e169b6df6850008aa9712:d3dcc736a5af8c8b53aa8fe3bcb793bf2c275d00bf955f69b3514952140e2c15"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "c61b99b96760924a87edc36cb0b4f7c2:c1336d0cb04989dc10312c07adb546bac575c3874b84c5745ec7d4edebdcd54d"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "e70e5c2109f0dd3490fc63de1f70830f:b6f1346dde95071f51b3e91eeeb6aa8872b1d342dcc6f112497ff3a1e29eb082"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "68e3462def58671060026909c4b34df4:14caa6903147c73e5be26424922322c8c811649e5f53d386f4e1b4fee88f3bda"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {
+        "jovian-u3": {
+          "unitId": "jovian-u3",
+          "type": "move",
+          "targetProvinceId": "surface-cor",
+          "viaConvoy": true,
+          "label": "CON ⇒ COR (Convoy)"
+        },
+        "jovian-u2": {
+          "unitId": "jovian-u2",
+          "type": "move",
+          "targetProvinceId": "surface-zeu",
+          "viaConvoy": false,
+          "label": "SID → ZEU"
+        }
+      },
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {
+        "pelagic-u2": {
+          "unitId": "pelagic-u2",
+          "type": "support",
+          "auxiliaryProvinceId": "surface-eur",
+          "targetProvinceId": "surface-har",
+          "label": "MIN S EUR → HAR"
+        },
+        "pelagic-u3": {
+          "unitId": "pelagic-u3",
+          "type": "move",
+          "targetProvinceId": "surface-har",
+          "viaConvoy": false,
+          "label": "EUR → HAR"
+        }
+      },
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "RMZVM6",
+    "roomName": "Operation Europa RMZVM6",
+    "createdAt": "2026-12-15T17:16:59.502Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "cfe2a01ddf78ec20cac4419868ad8293:006533787876d55b7b5debb4d3a7defe2f779da63a33866942235e945782433e",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "fb0ae96ad49bb70d8d6243e7c5d6f05f:f5f87130a7933fd7edb43bb01925fe00752384af6efa59a9034d8659d5ecf019"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "c86a3a3b68656086a986d94566cf71dd:3f8f59bf02ad1f031378e77195b6eb81dbfa81b847b2048fba7d91c3536dec06"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "14fdb81bf4be645e84f9f35ab73b1d32:dbcfd331f78ecb4bdd5276b968d7ddca732dab735a482fea75601f23328442d6"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "4d2ee40d905d5778161172f24383f74d:2b66c11ca80f59e293a6ef0ed2238a1f735c6c97ee32fd3c23bf36f14968fd7b"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "6bf7f324f2667511cf760a2f64fcde2a:bc96d0428de018dbfba3223578a11a7d0ab9c28ab5303cf5602fcde4b8748ca8"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "bf7aa9f6d37f3388a72df9a464478e02:6a118e4ff5eeae977d642acd4048204898e081b6f5ec6b8dc856b93f957bd1b2"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "646ae52dfdd74064234e672127512807:d24ece678dfafb259c7d95c2bdc6e7e7e94c8cca7d7fc225865ddb06c86bb686"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "5AHT7M",
+    "roomName": "Operation Europa 5AHT7M",
+    "createdAt": "2026-12-15T17:17:16.686Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Build",
+    "gameMasterPasscodeHash": "8541abb19b3e32cac43ed5f1bd69c8c4:eacab74bf288307fdc96afa38013f781ba8b9ec81e6119d5a5380b8d5a2c2f4b",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "c94a390aabaf8c219b30b8df8a31429f:9aab8cf113f66dc1c678a55b4d141f7b4bf0678a9c5470f9c8fe4f077c68d63b"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "56cb4697e075a85c4eaaba85a65374aa:3cf3fbf53b38082513c55e420b0b9e7166271ccf360ab484d90649203259495c"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "a127a9afe828d873202b9089463a7b24:6e36be48c4c82ce638fd9bdd960828a8297e774f4cf9f5e32b35f3c1fe627193"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "b9f2889eaf0422e8781bfec8884407ae:4170ffb2332c98572b14942ee53b598c91008cf3dbb7de94f36918bee352ba58"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "ebf9185195ef68efff0addd62931e92f:efbf68e9948021757d1c55daee578ef7d9ab9d3ea16a5877d45bed16d38265ca"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "30cf472dfc71f8d690bfd8756fa832ef:488bfc0acfc5ad750945077ae30b18bfbc92fc17c13847561e9e91cd6d5f83b3"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "2e26dabdc982d572f9cbf795d66f2237:5d84f8ba179056e68fd8d354ff1cad9b94b8e50ef41a40d5ed535b0a35f0cd6b"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": null,
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "CSZA6T",
+    "roomName": "SyncVerify",
+    "createdAt": "2026-12-16T15:36:47.694Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "34ab235b7c12f00514489c50b244f16f:f82ef4ec296c5de6196799db5bb8e371dff8a70c58eaba4232e345e4905e030e",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "62f5027011d4f5c18f568fd0a720e199:4b120f4bf009cf6cd28acdb7692ebcc78be75c8a3ab1ef56a112528bd6f2eec2"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "8f64426ba8de3bbbb5706c9297e2752d:fab679847afd0c05bdceb973996abe223fc57093fc390e09ab219a0a88e87dca"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "2220b65968762b5166b4c648ec315d64:68b96177382e8c2c4cbabc1a3b520659a959aff496ad2f03f610a9928a66e4e9"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "1cc67ab803fc57b07131b1fbe67ae66e:6b76b51a9a25d219d93b08c3c03301ed87fb67283598e9319dc8b1ed5cd87775"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "778b8606532881abf0cded41b7e0aae8:badda352a0f7ae0453a4739d374994e697b811bf8152f846b6eff51bbee3d54b"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "caeaecdf3a1b1e3917ecd31b2bfd0338:73456986d4e9a1c7e1d9a75a744c5b86d236b5742d1995300e402c61a5908f16"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "7f9737241ac6656683e08773d39dd026:1e2426824d917f0677e2a8867ef38de35f2ba4c986439b0b79d10d881e9a7918"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "7GVS5H",
+    "roomName": "Operation Europa 7GVS5H",
+    "createdAt": "2026-12-16T16:02:08.939Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "e12d4a1f330a7d5d290cc85ba523f5b6:ab90d62e40c53a534fad73a2a370666c7605c8b4982d81dc088ca3e1021e8f94",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "6c537cb89f75cea43d1914c4656d62b2:6f4d5c065760c127301218f86959f8be9819c7294a169460effa0b6db1b4f9c2"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "fc54f89cf577e7dfbe8fe74dafa917d3:8fa6286d811e3d6cf0c1682c18504dbe7fd0734aa4969642039c69a4b45922f0"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "d83dd1dc58a1eb3407e65abbc4f5c16c:3a7a9f240d644fa45152176c810398ef944398bbaaf984569d44092ef56b502c"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "8c6388a0077d3c68a1fe1e922a5c0feb:59de7c7b76efbfe4651b4f32b7bd6465483a84eac3fbce008f0afbac126b986a"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "98f07ef947fb122b6d0ff9d23302c0b6:79058d24915ddab799241fc90d6da3eaf98361100d141300d9a1a7154c05dfae"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "918a0d945656f2978d059ff77a3eca30:97aedd4347e04382b8b82bae7ec86c85308ad3696be2b5eb6ed0883654395207"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "583e439019ac315d584eaa11fb01d541:065dd660c62ffb5e8d7de7812a8edb705bc31937b2b95813aa3ddf27c2d8f171"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "KDXJZF",
+    "roomName": "SmokeTest",
+    "createdAt": "2026-12-16T16:02:19.638Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "2d38c2915476cf41406aeb8ce70dcdb0:d2448ecbc906e8d700e5ef03d8fc00d9c2faa2d36182135b538f9df731b411db",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "d4b42307851efb52fae6a597714244f6:3dae98e8638209caaa10ca0301a0b7757c88e2b05c64b7b2d18dfd26a27f70d8"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "969ce5a279c1817c187e4fa1e5ee46a3:1297d2cdf31dcde6d1aef8d87ff2857c81b7ac77f29ace3b7fa1a8f6624a7e7d"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "1fd60ff4c96fb965ca41da6fe60a00d7:a518dcac48997ef93560bd415ffe42d6bba276ae9b31548234e7c8c7359abe03"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "1b8ec6d4b645d76100f0d618b3333188:a63dfadd4b7a2ce6404c014268c0aca36619c937beb52b046f0fcfda90a3dbcc"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "51e1715c35cb3a8c0cb16c7a8381b63b:ebac29c83beec20433d1515c50857641144930eb14a935b1f51507d5b8b7b990"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "4e4972dcbe55a1bcbd1212f842d416d7:3b7a962ee53b0b8cfcb691de6660ceb1f1e30f17699aa62c0e88dbc541bb10a5"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "8056c9750378fe44f0db47ecb3541b77:c582c90b3f69d6993a22aaeca1d70bf5112fbf427e861a85fedf2b89ed9d6c80"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "CLS4DV",
+    "roomName": "SmokeTest",
+    "createdAt": "2026-12-16T16:02:26.771Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "659918aadb838b62647bce688ce26b47:edbea48fddb05630eeaad92de182e3e75b12fca58afa9683f18c875dfad607a8",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "bf1a9f7197d10d33732339b9d9e8d0e8:f219ef88f814e2d95af1c4202a52a4c4545ae6e956cd5f39debb3e94fc186ed7"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "ebde1c238e31d6e7bdbe0c6ffa17571c:f117d2004097f99fa0ed4cdd075a45af235f3801783d520c4e2f05167312f330"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "0b5a00ac7217b1df17f58f832d35bf27:e906333c8faec2479b4215dbe6652a2c1b4c387603b4c8171529e59c3a2b2f64"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "e7d9ce7cd64ef1bef6c80fac57041925:7742480a50f9fcc5dc0bfbe5b238df068a58b8d38bde8e95a654781a9430612e"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "3c6a474cd4d6c7b747a467ba145dcd29:1aa9c7dc8b3baa401be86f9017860ec3b6ecb779924d4655290f6bc434544268"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "4a0014560a13edd747a6861db39a71d9:459071ecbd3cc13eac6c8d675961f951b0018fad498c27c6883d90db67f48e9a"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "a57f9deaf1a01f0078da72bbe8771ff6:adc3a147e6648d67d91ac29eb2e42155302067025f076241d036d34ba145a46e"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "9TT34V",
+    "roomName": "SmokeTest",
+    "createdAt": "2026-12-16T16:02:36.635Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "ae16707373e83b5f4ed743a3cc8c4f65:f25a77ba7151cc9234209e8dbbb87d7a78a018852ef8cccb423f788ef0965d05",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "660d3dbf5801db05dc009d0b15e0fb4f:1cf47fef2c6bfc923e40f4ab7569bb49e26d7c0d2fbc14d03b43ca72756cda09"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "e90f98421f6d50093ff7baefa5df25de:a3f0c4d1af34baf40ecb65671113b1f21e03ef90333a28aa85887f14b7fdd6ea"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "0245c4a3ddfb2526d14486765f1e019a:96c336415a87b382438f007b4563a133dbe31ced677e925be50da5a421124a8a"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "8cd4e0b7659748fe929d4f4a873b5628:e4e6b4154b32642ece1510c1d562531772670638dc0585c6473f3a959a068294"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "5e212976dd13690f8523d9965ce207c1:db238c4fa0caa64dc59da84030c629d7214d05c0b973e6a530b02106d629e945"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "05baf86823bc8ec7aa4643a24170148b:27c21271f3fe87585c0f565104073d3d111efbf177ea9c8a252891c7d12ea62f"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "4fbfb4c688aa2920b996780b4bcea65f:309d802ffe12f8dac3b0e866652e06e36713419bc8a9382f6767c28e4c665bd7"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "92WVN2",
+    "roomName": "Operation Europa",
+    "createdAt": "2026-12-17T02:46:13.967Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "add8a36ca246da2e810b99f72b57ee04:4cd60e344684104cc6dbfdeecb23498c155fc6f4369cd21cdeaa21775665eaab",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "9edc46d3af4ea54febf1e2be0a0d8141:e0d74f7de29d0bd9b89edc0d8588ded4b2b44da497c313a994744419ee2d33d2"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "e8811701284be41f04b3156a43d76749:fcb478e966c5bec33d5b491f3b106f3b90baacb5934d0728ec850f4be68bba10"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "0cb99a88a5fe7560b290a1cec6eff7a5:c61299c52ff996ccdbdb837701c2c7038c61251e326ec95aacf088129a042465"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "070c54ae132ee797a72220a6d3576948:d052813bc29e71ca4b15d7d7fbdb3f22935d97eb9c7fe6d968cb547600570797"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "79cabee7c961434e2cdae0b366073f69:963df1effe7d7befed04072853c8902499d5647f46680eaa5f552fc9ccbf3dd2"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "a784be4a1f4f2b43513383efb7cd7e92:7277211cadd1329b7c9a3c4593d2a734147f1aabf05b89931572e5f163b15984"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "d23bb8b355d8eb36179c3c3acac33911:9b2f182ae92975de44f6358b6ecd67ebe5964923fbc3b5928a77df99c072f575"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  },
+  {
+    "roomCode": "QW2C3X",
+    "roomName": "Operation Europa",
+    "createdAt": "2026-12-17T02:47:25.560Z",
+    "year": 2184,
+    "season": "Spring",
+    "turnLabel": "Orbit 2184 · Spring",
+    "phase": "Orders",
+    "gameMasterPasscodeHash": "11a5f9193b30a7c5d41096bbf633c466:13fc72db02b3c008796010ec0f9a595ee8448af86fd1e93f9f442f9f5b471bb2",
+    "powerCredentials": [
+      {
+        "powerId": "jovian",
+        "passcodeHash": "3a3c1ea93fe7450f4158b228b36f74ab:98370b22e64962f2f151431a2e529068dfb505705479895fd267fd362c88cdd7"
+      },
+      {
+        "powerId": "thrace",
+        "passcodeHash": "f40e3264ffc3d11c9280712c7aeee9cd:ee28af460a5d6c9df39bb77e3356ea234de4f378a6c6b45ebb31e73a775e8ee7"
+      },
+      {
+        "powerId": "conamara",
+        "passcodeHash": "2b903ef4efefa434515b21c8bae71151:e3a04984caacf5192b6d9fdaec9ee4f61eac09ff5bec1dbe1368025cc7dfa4d7"
+      },
+      {
+        "powerId": "galileo",
+        "passcodeHash": "c63d2dfb5f206e0124cb4a0472912a0a:805682228204257a124f84eab6a7557a7391e1f943bfa2fec0bf15ee44728653"
+      },
+      {
+        "powerId": "pelagic",
+        "passcodeHash": "9e1e6249084e28b6cd76a52e4bf2859f:f7934cb5aad9ca124172c868cb9a84383d1b71ad280beab3aaa5863d5821d147"
+      },
+      {
+        "powerId": "tycho",
+        "passcodeHash": "9e6c877b42448cb097a025d44743f40f:eb02135502ecbe9214779d5bf07cb8795fb0a81872affbe4269528cd904c8001"
+      },
+      {
+        "powerId": "subcrustal",
+        "passcodeHash": "f622b06a851f3f7a7750bd4467eb3bf4:db3a05abd94a02ac6d240f70d06ae3e7fae3bb8bdc22c69a2b3a1b6af30a0e4d"
+      }
+    ],
+    "units": [
+      {
+        "id": "jovian-u1",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-tyc"
+      },
+      {
+        "id": "jovian-u2",
+        "powerId": "jovian",
+        "type": "cruiser",
+        "provinceId": "surface-sid"
+      },
+      {
+        "id": "jovian-u3",
+        "powerId": "jovian",
+        "type": "army",
+        "provinceId": "surface-con"
+      },
+      {
+        "id": "thrace-u1",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-orh"
+      },
+      {
+        "id": "thrace-u2",
+        "powerId": "thrace",
+        "type": "cruiser",
+        "provinceId": "surface-glf"
+      },
+      {
+        "id": "thrace-u3",
+        "powerId": "thrace",
+        "type": "army",
+        "provinceId": "surface-iob"
+      },
+      {
+        "id": "conamara-u1",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-ech"
+      },
+      {
+        "id": "conamara-u2",
+        "powerId": "conamara",
+        "type": "cruiser",
+        "provinceId": "surface-med"
+      },
+      {
+        "id": "conamara-u3",
+        "powerId": "conamara",
+        "type": "army",
+        "provinceId": "surface-zeu"
+      },
+      {
+        "id": "galileo-u1",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-and"
+      },
+      {
+        "id": "galileo-u2",
+        "powerId": "galileo",
+        "type": "cruiser",
+        "provinceId": "surface-nio"
+      },
+      {
+        "id": "galileo-u3",
+        "powerId": "galileo",
+        "type": "army",
+        "provinceId": "surface-bel"
+      },
+      {
+        "id": "pelagic-u1",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-dir"
+      },
+      {
+        "id": "pelagic-u2",
+        "powerId": "pelagic",
+        "type": "cruiser",
+        "provinceId": "surface-min"
+      },
+      {
+        "id": "pelagic-u3",
+        "powerId": "pelagic",
+        "type": "army",
+        "provinceId": "surface-eur"
+      },
+      {
+        "id": "tycho-u1",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-cad"
+      },
+      {
+        "id": "tycho-u2",
+        "powerId": "tycho",
+        "type": "cruiser",
+        "provinceId": "surface-cal"
+      },
+      {
+        "id": "tycho-u3",
+        "powerId": "tycho",
+        "type": "army",
+        "provinceId": "surface-thr"
+      },
+      {
+        "id": "subcrustal-u1",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-alc"
+      },
+      {
+        "id": "subcrustal-u2",
+        "powerId": "subcrustal",
+        "type": "cruiser",
+        "provinceId": "surface-boe"
+      },
+      {
+        "id": "subcrustal-u3",
+        "powerId": "subcrustal",
+        "type": "army",
+        "provinceId": "surface-pho"
+      }
+    ],
+    "dislodgedUnits": [],
+    "contestedProvinceIds": [],
+    "ownership": {
+      "surface-con": "jovian",
+      "surface-thr": "tycho",
+      "surface-tyc": "jovian",
+      "surface-cal": "tycho",
+      "surface-pwi": null,
+      "surface-cil": null,
+      "surface-man": null,
+      "surface-tal": null,
+      "surface-age": null,
+      "surface-cad": "tycho",
+      "surface-ast": null,
+      "surface-bel": "galileo",
+      "surface-min": "pelagic",
+      "surface-rad": null,
+      "surface-sar": null,
+      "surface-pho": "subcrustal",
+      "surface-cor": null,
+      "surface-har": null,
+      "surface-sid": "jovian",
+      "surface-lyb": null,
+      "surface-thb": null,
+      "surface-boe": "subcrustal",
+      "surface-del": null,
+      "surface-arg": null,
+      "surface-and": "galileo",
+      "surface-eur": "pelagic",
+      "surface-zeu": "conamara",
+      "surface-nio": "galileo",
+      "surface-alc": "subcrustal",
+      "surface-amn": null,
+      "surface-ant": null,
+      "surface-arc": null,
+      "surface-bac": null,
+      "surface-bre": null,
+      "surface-cha": null,
+      "surface-cly": null,
+      "surface-cor2": null,
+      "surface-dan": null,
+      "surface-dir": "pelagic",
+      "surface-ech": "conamara",
+      "surface-ele": null,
+      "surface-eup": null,
+      "surface-glf": "thrace",
+      "surface-hel": null,
+      "surface-hyp": null,
+      "surface-iob": "thrace",
+      "surface-kra": null,
+      "surface-lab": null,
+      "surface-lao": null,
+      "surface-med": "conamara",
+      "surface-mei": null,
+      "surface-mor": null,
+      "surface-nyx": null,
+      "surface-orh": "thrace",
+      "surface-pol": null,
+      "surface-tel": null,
+      "caves-c01": null,
+      "caves-c02": null,
+      "caves-c03": null,
+      "caves-c04": null,
+      "caves-c05": null,
+      "caves-c06": null,
+      "caves-c07": null,
+      "caves-c08": "jovian",
+      "caves-c09": null,
+      "caves-c10": null,
+      "caves-c11": null,
+      "caves-c12": null,
+      "caves-c13": null,
+      "caves-c14": null,
+      "caves-c15": null,
+      "caves-c16": null,
+      "caves-c17": null,
+      "caves-c18": "tycho",
+      "caves-c19": null,
+      "caves-c20": null,
+      "caves-c21": null,
+      "caves-c22": null,
+      "caves-c23": null,
+      "caves-c24": null,
+      "caves-c25": "galileo",
+      "caves-c26": null,
+      "caves-c27": null,
+      "caves-c28": null,
+      "caves-c29": "subcrustal",
+      "caves-c30": null,
+      "caves-c31": null,
+      "caves-c32": null,
+      "caves-c33": null,
+      "caves-c34": null,
+      "caves-c35": null,
+      "caves-c36": null,
+      "caves-c37": null,
+      "caves-c38": null,
+      "caves-c39": "pelagic",
+      "caves-c40": null,
+      "caves-c41": null,
+      "caves-c42": null,
+      "caves-c43": null,
+      "caves-c44": null,
+      "caves-c45": null,
+      "caves-c46": null,
+      "caves-c47": null,
+      "caves-c48": "conamara",
+      "caves-c49": null,
+      "caves-c50": null,
+      "caves-c51": null,
+      "caves-c52": null,
+      "caves-c53": null,
+      "caves-c54": "thrace",
+      "caves-c55": null,
+      "caves-c56": null,
+      "caves-c57": null,
+      "caves-c58": null,
+      "caves-c59": null,
+      "caves-c60": null,
+      "ocean-oc1": null,
+      "ocean-oc2": null,
+      "ocean-oc3": null,
+      "ocean-oc4": null,
+      "ocean-oc5": null,
+      "ocean-oc6": null,
+      "ocean-oc7": null,
+      "ocean-oc8": null,
+      "ocean-oc9": null,
+      "ocean-o10": null,
+      "ocean-o11": null,
+      "ocean-o12": null,
+      "ocean-o13": null,
+      "ocean-o14": null,
+      "ocean-o15": null,
+      "ocean-o16": null,
+      "ocean-o17": null,
+      "ocean-o18": null,
+      "ocean-o19": null,
+      "ocean-o20": null
+    },
+    "homeProvincesByPower": {
+      "jovian": [
+        "surface-tyc",
+        "surface-sid",
+        "caves-c08"
+      ],
+      "thrace": [
+        "surface-glf",
+        "surface-orh",
+        "caves-c54"
+      ],
+      "conamara": [
+        "surface-ech",
+        "surface-med",
+        "caves-c48"
+      ],
+      "galileo": [
+        "surface-and",
+        "surface-nio",
+        "caves-c25"
+      ],
+      "pelagic": [
+        "surface-min",
+        "surface-dir",
+        "caves-c39"
+      ],
+      "tycho": [
+        "surface-cal",
+        "surface-cad",
+        "caves-c18"
+      ],
+      "subcrustal": [
+        "surface-boe",
+        "surface-alc",
+        "caves-c29"
+      ]
+    },
+    "ordersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "retreatOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "buildOrdersByPower": {
+      "jovian": {},
+      "thrace": {},
+      "conamara": {},
+      "galileo": {},
+      "pelagic": {},
+      "tycho": {},
+      "subcrustal": {}
+    },
+    "submittedByPower": {
+      "jovian": null,
+      "thrace": null,
+      "conamara": null,
+      "galileo": null,
+      "pelagic": null,
+      "tycho": null,
+      "subcrustal": null
+    },
+    "nmrCountByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "consecutiveNmrByPower": {
+      "jovian": 0,
+      "thrace": 0,
+      "conamara": 0,
+      "galileo": 0,
+      "pelagic": 0,
+      "tycho": 0,
+      "subcrustal": 0
+    },
+    "civilDisorderByPower": {
+      "jovian": false,
+      "thrace": false,
+      "conamara": false,
+      "galileo": false,
+      "pelagic": false,
+      "tycho": false,
+      "subcrustal": false
+    },
+    "timeline": []
+  }
+]
